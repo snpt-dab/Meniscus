@@ -431,6 +431,10 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('TALK_EVERY = AR.TALK_EVERY; AR.TALK_EVERY = nil')
     # (and a level's colour goes by three meetings as Set out draws them, and a cooldown shortened for another earns nothing: the larger groups and the shortener's part, since 0.1.1270, are sections 188 and 189)
     r.execute('ODDS_BIG = ODDS.big; ODDS.big = nil; CREDIT_COOL = CREDIT.cool; CREDIT.cool = nil')
+    # (and what a card added to others' hits is in Dealt, four corners to the graph: the Assist column and corner, since 0.1.1272, are section 190)
+    r.execute('ASSIST = AR.ASSIST; AR.ASSIST = nil')
+    # (and the plus's tooltip is written as the mouse comes onto it and not again: written anew once its point is placed, since 0.1.1272, is section 191)
+    r.execute('POINT_AGAIN = AR.POINT_AGAIN; AR.POINT_AGAIN = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -1353,7 +1357,8 @@ t0, t1 = book('Notes.lua', False), book('Notes.lua', True)
 said0 = t0.execute(SAID)
 check('14l the notes: off, the versions that were all Arena are not shown and count as quiet; the map\'s note between them stays', all(t0.eval('ns.NOTES[%d]' % v) is None and t0.eval('ns.NOTES_QUIET[%d]' % v) is True for v in (912, 913, 915, 916, 917)) and t0.eval('ns.NOTES[914]') is not None)
 # (1240 and 1241 are the main thread's, of the professions window stepping aside "for Curios or the map")
-check('14m off, the only notes that speak of the Arena are those that say it was put away, and two of the professions window that name it in passing', set(said0.split(',')) == {'918', '1240', '1241'}, said0)
+# (1271 is the main thread's too: a corpse skinned that was never fought is no kill, "and no card in Curios")
+check('14m off, the only notes that speak of the Arena are those that say it was put away, and three notes of the main thread that name it in passing (the professions window twice, a skinned corpse)', set(said0.split(',')) == {'918', '1240', '1241', '1271'}, said0)
 check('14n on, they are all back and not quiet', all(t1.eval('ns.NOTES[%d]' % v) is not None and t1.eval('ns.NOTES_QUIET[%d]' % v) is None for v in (912, 913, 915, 916, 917)))
 check('14o the notes\' list of shelved versions names a flag that Core.lua has', t1.eval('(function() for f in pairs(ns.NOTES_OF) do if ns.FEATURES[f] == nil then return false end end return true end)()') is True)
 check('14p a game with no flags at all: the notes are hidden too', book('Notes.lua', None).eval('ns.NOTES[917]') is None)
@@ -18635,6 +18640,132 @@ check('189e a card\'s own cooldowns, shortened by itself, are nobody else\'s', c
 check('189f a healing brought back sooner: its part is the shortener\'s in the report (never the healer\'s own, never one who is not there), and a fight says it of a Reprieve after a Rally',
       all(cc.eval('healF[%d]' % i) is True for i in range(1, 5)), [cc.eval('healF[%d]' % i) for i in range(1, 6)] + [cc.eval('someH')])
 check('189g the guide says it', "and half of what it took. When a card brings another's ability back sooner, part of what that ability then deals or heals counts for the card that brought it back." in io.open('Guide.lua', encoding='utf-8').read(), None)
+
+# 190. WHAT A CARD ADDED TO OTHERS' HITS: A COLUMN AND A CORNER OF ITS OWN (0.1.1272). The player: "how do we feel about a 5th dimension to the graph and columns for "Assist" for Damage, and peel that out of where i assume we're stacking "Might" buff contributions into straight Damage Done"; "Build it".
+aq = fresh(ZB, three=False)
+aq.execute(r"""
+OFF190 = AR.ASSIST == nil and type(ASSIST) == "table" and ASSIST.w == 52
+function near(p, q, d) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (d or 0.01) end
+AR.HEALTH_HITS = HEALTH_HITS; AR.VICTORY = VICTORY; AR.CREDIT = CREDIT; AR.UPS = UPS; AR.SPREAD = SPREAD; SP = AR.SPREAD; V = AR.VICTORY
+-- (a Might of the second card's on the first, an ability of the second's the first brought back sooner, a Mark of the second's on the enemy, then a Might of the first card's on itself)
+ev = { { k = "fx", a = 2, t = 1, fx = "might" }, { k = "hit", a = 1, t = 3, dmg = 60, hp = 240, cr = { might = 20 } },
+  { k = "hit", a = 2, t = 3, dmg = 40, hp = 200, cr = { [1] = 8 } },
+  { k = "fx", a = 2, t = 3, fx = "mark" }, { k = "hit", a = 1, t = 3, dmg = 50, hp = 150, cr = { mark = 10 } },
+  { k = "fx", a = 1, t = 1, fx = "might" }, { k = "hit", a = 1, t = 3, dmg = 30, hp = 120, cr = { might = 10 } } }
+function rpt(e) return AR.ReportOf({ out = "win", won = true, events = e or ev, rounds = 4, fell = {}, left = {}, max = { 100, 100, 300 } }, { { name = "Pal" }, { name = "Mate" } }, {}) end
+function words(o) local t = {}; for i, x in ipairs(o) do t[i] = x[2] end; return table.concat(t, ",") end
+-- a. as before: all of it in Dealt, four corners
+r0 = rpt(); a0, b0 = r0.rows[1], r0.rows[2]
+wasA = { a0.dealt == 118 and b0.dealt == 62, a0.assist == 0 and b0.assist == 0, #r0.spread == 4 and words(r0.spread) == "Dealt,Taken,Prevented,Healed", AR.RepX() == V.x and AR.RepW() == V.w }
+-- b. the sums: Dealt less what others added, Assist what it added to others; the score, the share and the star the same
+AR.ASSIST = ASSIST
+r1 = rpt(); a1, b1 = r1.rows[1], r1.rows[2]
+sumB = { a1.dealt == 110 and b1.dealt == 32, a1.assist == 8 and b1.assist == 30, a1.dealt + a1.assist + b1.dealt + b1.assist == 180,
+  near(a1.score, a0.score, 1e-9) and near(b1.score, b0.score, 1e-9) and near(a1.share, a0.share, 1e-9), a1.mvp == true and a0.mvp == true and not b1.mvp, near(a1.did, 118) and near(b1.did, 62), near(a1.helped, 8) and near(b1.helped, 30) }
+s = r1.spread
+sumB[8] = #s == 5 and words(s) == "Dealt,Assist,Taken,Prevented,Healed" and s[2][1] == "assist"
+sumB[9] = near(s[1][3], 142 / 180, 1e-9) and near(s[2][3], 38 / 180, 1e-9) and s[3][3] == 0 and s[4][3] == 0 and s[5][3] == 0 and near(s[1][4], 1, 1e-9) and near(s[2][4], 38 / 142, 1e-9)
+sumB[10] = near(r0.spread[1][3], 1, 1e-9)
+-- (a blow that took less than it was worth: the corner by the health taken, the column by the hit)
+r5 = rpt({ { k = "fx", a = 2, t = 1, fx = "might" }, { k = "hit", a = 1, t = 3, dmg = 400, hp = 0, cr = { might = 100 } } })
+sumB[11] = r5.rows[1].dealt == 300 and r5.rows[2].assist == 100 and near(r5.rows[2].helped, 75) and near(r5.spread[2][3], 0.25, 1e-9)
+-- (nobody added anything: nothing in the column, an empty corner, still five)
+r6 = rpt({ { k = "hit", a = 1, t = 3, dmg = 60, hp = 240 } })
+sumB[12] = r6.rows[1].assist == 0 and r6.rows[2].assist == 0 and #r6.spread == 5 and r6.spread[2][3] == 0
+-- (whole numbers in the column)
+r7 = rpt({ { k = "fx", a = 2, t = 1, fx = "might" }, { k = "hit", a = 1, t = 3, dmg = 60, hp = 240, cr = { might = 20.6 } } })
+sumB[13] = r7.rows[2].assist == 21 and r7.rows[1].dealt == 39
+-- c. the places: a column after Dealt, everything right of it and the box that much further, what is left of it where it was
+X = AR.RepX(); W52 = ASSIST.w
+placeC = { X ~= V.x and X.assist == V.x.dealt + W52, X.dealt == V.x.dealt and X.bar == V.x.bar and X.name == V.x.name and X.nameW == V.x.nameW,
+  X.taken == V.x.taken + W52 and X.prevented == V.x.prevented + W52 and X.healed == V.x.healed + W52 and X.lvl == V.x.lvl + W52 and X.xp == V.x.xp + W52 and X.got == V.x.got + W52,
+  AR.RepW() == V.w + W52, AR.RepX() == X, V.x.taken == 386 and V.x.assist == nil and V.w == 712 }
+-- d. the table and the graph
+ns.commands.arena(); win = MeniscusArena
+AR.ReportShow(r1); B = win.report; Wb = B.spread; R1, R2 = B.rows[1], B.rows[2]
+hs = {}; for i, fs in ipairs(B.heads) do hs[i] = fs.text .. "@" .. fs.point[4] end
+tblD = { table.concat(hs, ",") == "Dealt@" .. X.dealt .. ",Assist@" .. X.assist .. ",Taken@" .. X.taken .. ",Prevented@" .. X.prevented .. ",Healed@" .. X.healed,
+  R1.assist ~= nil and R1.assist.text == "8" and R2.assist.text == "30" and R1.dealt.text == "110" and R2.dealt.text == "32", R1.assist.point[1] == "TOPRIGHT" and R1.assist.point[4] == X.assist and R1.assist.point[5] == R1.dealt.point[5],
+  R1.taken.point[4] == X.taken and R1.healed.point[4] == X.healed and R1.got.point[4] == X.got and R1.dealt.point[4] == X.dealt,
+  B.box.w == V.w + W52 + SP.w and B.wide == B.box.w, B.rule.w == X.healed - X.dealt + 30, B.assistHead ~= nil and B.assistHead.shown ~= false }
+webD = { Wb ~= nil and Wb.shown == true, #Wb.edge == 5 and #Wb.word == 5, Wb.point[4] == V.w + W52 + SP.w / 2 - 6,
+  Wb.word[1].text:find("^Dealt\n") ~= nil and Wb.word[2].text:find("^Assist\n") ~= nil and Wb.word[3].text:find("^Taken\n") ~= nil and Wb.word[4].text:find("^Prevented\n") ~= nil and Wb.word[5].text:find("^Healed\n") ~= nil,
+  Wb.word[1].text:find("79%%") ~= nil and Wb.word[2].text:find("21%%") ~= nil,
+  Wb.word[1].point[1] == "BOTTOM" and Wb.word[2].point[1] == "LEFT" and Wb.word[3].point[1] == "LEFT" and Wb.word[4].point[1] == "RIGHT" and Wb.word[5].point[1] == "RIGHT",
+  near(Wb.edge[1].p1[3], 0) and near(Wb.edge[1].p1[4], SP.r), near(Wb.edge[1].p2[3], SP.r * (SP.least + (1 - SP.least) * 38 / 142) * math.cos(math.rad(18))) and near(Wb.edge[1].p2[4], SP.r * (SP.least + (1 - SP.least) * 38 / 142) * math.sin(math.rad(18))) }
+-- (a fight nobody added anything in: the column is there and empty)
+AR.ReportShow(r6); tblD[8] = R1.assist.text == "" and R2.assist.text == "" and R1.assist.shown ~= false and Wb.shown == true and #Wb.edge == 5
+-- (the window holds it, beside the graph and an expedition's health)
+fits = { AR.RepW() + SP.w + REPORT_HP.w, win.w }
+-- e. the balance record keeps both
+pa = { mk("Pal", 100, 10), mk("Mate", 100, 10) }
+rec = AR.RecordOf(pa, { id = 5, hp = 300, atk = 1, lvl = 3 }, { out = "win", won = true, events = ev, rounds = 4, fell = {}, left = {}, max = { 100, 100, 300 }, hp = { 100, 100 } }, {})
+recE = { rec.p[1].d == 118 and rec.p[2].d == 62, rec.p[1].as == 8 and rec.p[2].as == 30 }
+AR.ASSIST = nil; rec0 = AR.RecordOf(pa, { id = 5, hp = 300, atk = 1, lvl = 3 }, { out = "win", won = true, events = ev, rounds = 4, fell = {}, left = {}, max = { 100, 100, 300 }, hp = { 100, 100 } }, {})
+recE[3] = rec0.p[1].d == 118 and rec0.p[1].as == nil and rec0.p[2].as == nil; AR.ASSIST = ASSIST
+""")
+A190 = lambda name, k: [aq.eval('%s[%d]' % (name, i)) for i in range(1, k + 1)]
+check('190a the switch (AR.ASSIST), put away for the older checks; without it what a card added to others\' hits is in its Dealt, the graph has four corners and the table its places of before',
+      aq.eval('OFF190') is True and all(v is True for v in A190('wasA', 4)), A190('wasA', 4))
+check('190b ASSIST ("peel that out of ... straight Damage Done"): Dealt is a card\'s own hits less what others added, Assist what it added to others\' (a Might given, a Mark put on, an ability brought back sooner; never a Might on itself); the two add up to what was dealt; score, share and star to the number what they were; the graph\'s second corner is Assist, by the health it took',
+      all(v is True for v in A190('sumB', 13)), A190('sumB', 13))
+check('190c the places: Assist a column after Dealt, everything right of it and the box that much further, what is left of it where it was, the places of before untouched',
+      all(v is True for v in A190('placeC', 6)), A190('placeC', 6))
+check('190d the table: Dealt, Assist, Taken, Prevented, Healed under the one heading, each card\'s number in its column, nothing where a card added nothing; the box wider by the column',
+      all(v is True for v in A190('tblD', 8)), A190('tblD', 8))
+check('190e the graph: five corners round from the top, Dealt, Assist, Taken, Prevented, Healed, the words clear of it, its middle beside the wider table',
+      all(v is True for v in A190('webD', 8)), A190('webD', 8))
+check('190f the window holds the wider report beside the graph and an expedition\'s health', aq.eval('fits[1]') <= aq.eval('fits[2]') - 20, (aq.eval('fits[1]'), aq.eval('fits[2]')))
+check('190g the balance record keeps a card\'s whole damage as before and what of it was added to others beside it', all(v is True for v in A190('recE', 3)), A190('recE', 3))
+check('190h the guide says it', "counts for the card that brought it back. Assist is the damage a card added to other cards' hits: a Might it gave, a Mark it put on, an ability it brought back sooner." in io.open('Guide.lua', encoding='utf-8').read(), None)
+
+# 191. THE PLUS'S TOOLTIP WRITTEN AGAIN ONCE ITS POINT IS PLACED (0.1.1272). The player: "the point is applied, but the stat change doesn't update on the tooltip unless i mouse off the button, and then mouse over the button again. can it update without me having to mouse out first?"
+pt = fresh(ZB, three=False)
+pt.execute(r"""
+OFF191 = AR.POINT_AGAIN == nil and POINT_AGAIN == true
+AR.POINT_SAYS = POINT_SAYS; AR.SURE = SURE
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end; AR:Refresh() end
+function tip() return (GameTooltip.text or "") .. " / " .. table.concat(GameTooltip.lines or {}, " / ") end
+function over(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return tip() end
+function fresh(b) b.scripts.OnLeave(b); local t = over(b); b.scripts.OnLeave(b); return t end
+function stale() GameTooltip.text, GameTooltip.lines = "stale", nil end
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.meet = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "WARRIOR", l = 5 } }, true); W.lp = nil; a.pts = 6; pin(W)
+add = PG.rows[1].add
+-- a. as before: the tooltip is what it was when the mouse came on
+t0 = over(add); add.onClick(); armed0 = S.pointArmed ~= nil; stale(); add.onClick(); tA = tip(); p1 = AR.Points(W).str
+wasA = { armed0 and t0:find("^Strength %+1 / ") ~= nil, p1 == 1 and S.pointArmed == nil, tA == "stale / ", PG.addOver == add.owner or PG.addOver == PG.rows[1] }
+add.scripts.OnLeave(add); wasA[5] = PG.addOver == nil
+-- b. now: the point placed, the tooltip says the next one, the mouse never having left
+AR.POINT_AGAIN = POINT_AGAIN
+t1 = over(add); add.onClick(); stale(); add.onClick(); tB = tip(); p2 = AR.Points(W).str
+want = fresh(add)
+nowB = { p2 == 2, tB ~= "stale / " and tB:find("^Strength %+1 / ") ~= nil, tB == want, tB ~= t1, GameTooltip.owner == nil or GameTooltip.owner == add }
+-- (a third, the mouse still there: again)
+over(add); add.onClick(); add.onClick(); stale(); nowB[6] = AR.Points(W).str == 3
+over(add); add.onClick(); stale(); add.onClick(); tC = tip(); nowB[7] = tC == fresh(add) and tC ~= tB
+-- (the first click, the question, leaves the tooltip as it is)
+over(add); tQ0 = tip(); add.onClick(); nowB[8] = tip() == tQ0 and S.pointArmed ~= nil; add.scripts.OnLeave(add)
+-- c. the mouse elsewhere: a point placed writes no tooltip
+stale(); AR:Spending(W, "put:str"); awayC = { tip() == "stale / ", PG.addOver == nil, AR.PointTipAgain() == false }
+-- d. the last point: the plus is gone and its tooltip with it
+a.pts = 1; W.lp = nil; AR:Refresh(); left0 = AR.ToPlace(a, W)
+over(add); add.onClick(); GameTooltip.shown = true; add.onClick()
+lastD = { left0 == 1 and AR.ToPlace(a, W) == 0, add.shown ~= true, GameTooltip.shown ~= true, PG.addOver == nil }
+-- e. a fault in the tooltip costs the tooltip, not the point
+a.pts = 2; AR:Refresh(); over(add); add.onClick(); TIP0 = AR.PointTip; AR.PointTip = function() error("no") end
+before = AR.Points(W).str; ok = pcall(add.onClick); AR.PointTip = TIP0
+faultE = { ok, AR.Points(W).str == before + 1, GameTooltip.shown ~= true }
+""")
+P191 = lambda name, k: [pt.eval('%s[%d]' % (name, i)) for i in range(1, k + 1)]
+check('191a the switch (AR.POINT_AGAIN), put away for the older checks; without it the tooltip is what it was when the mouse came onto the plus; the plus the mouse is on is kept until it leaves',
+      pt.eval('OFF191') is True and all(v is True for v in P191('wasA', 5)), P191('wasA', 5) + [pt.eval('tA')])
+check('191b THE TOOLTIP IS WRITTEN AGAIN ("can it update without me having to mouse out first?"): the point placed, the plus the mouse is still on says what the NEXT point would do, the same as coming onto it anew, time after time; the question itself changes nothing',
+      all(v is True for v in P191('nowB', 8)), P191('nowB', 8) + [pt.eval('tB'), pt.eval('want')])
+check('191c with the mouse elsewhere a point placed writes no tooltip', all(v is True for v in P191('awayC', 3)), P191('awayC', 3))
+check('191d the last point placed: the plus is gone and its tooltip with it', all(v is True for v in P191('lastD', 4)), P191('lastD', 4))
+check('191e a fault in the tooltip costs the tooltip and not the point', all(v is True for v in P191('faultE', 3)), P191('faultE', 3))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -7249,6 +7249,7 @@ function AR.RecordOf(party, boss, res, with)
             left = whole(type(res.hp) == "table" and res.hp[i] or nil), fell = (type(res.fell) == "table" and res.fell[i]) and true or nil,
             gone = (type(res.left) == "table" and res.left[i]) and true or nil,
             d = whole(row.did or row.dealt), tk = whole(row.soaked or row.taken), pv = whole(row.prevented), hl = whole(row.healed),
+            as = (plain(row.helped) and row.helped > 0) and whole(row.helped) or nil,
             sc = plain(row.share) and floor(row.share * 100 + 0.5) or nil }
         -- (the card's own number and names, on the player's machine: AR.DATA)
         local nm = AR.DATA and AR.DataNamed(type(with.cards) == "table" and with.cards[i] or nil, f) or nil
@@ -17116,6 +17117,30 @@ end
 -- THE FIRST TIME, which makes it that card's (AR.BIND: the line says so,
 -- and doing it again does it). CLAUDE'S: the way of each, after the merge's.
 AR.SURE = { point = true, bind = true }
+-- THE PLUS'S TOOLTIP WRITTEN AGAIN ONCE ITS POINT IS PLACED (0.1.1272;
+-- `AR.POINT_AGAIN = nil`: as before). The player: "i click it again to
+-- confirm it. the mouse remains hovered over the button. the point is
+-- applied, but the stat change doesn't update on the tooltip unless i
+-- mouse off the button, and then mouse over the button again. can it
+-- update without me having to mouse out first?" The tooltip was written
+-- as the mouse came onto the plus and never again. The plus the mouse is
+-- on is kept (`p.addOver`, from its coming on to its going off) and, a
+-- point placed, its tooltip is written anew for the card as it now is;
+-- with no point left to place the plus is gone and its tooltip with it.
+AR.POINT_AGAIN = true
+function AR.PointTipAgain()
+    local p = win and win.page
+    local r = p and p.addOver or nil
+    if not AR.POINT_AGAIN or not r or not r.add then return false end
+    if not (p.card and r.key) or (r.add.IsShown and not r.add:IsShown()) then
+        p.addOver = nil
+        GameTooltip:Hide()
+        return false
+    end
+    local ok, shown = pcall(AR.PointTip, r.add, p.card, r.key)
+    if not (ok and shown) then GameTooltip:Hide() end
+    return (ok and shown) and true or false
+end
 function AR.PointArm(id)
     S.pointArmed = id or nil
     local p = win and win.page
@@ -17165,6 +17190,8 @@ function AR:Spending(card, key)
         end
         win.line:SetText(name .. ": a point of " .. AR.STAT[put].word .. "." .. tail)
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+        -- (the plus the mouse is still on says the next point: AR.POINT_AGAIN)
+        pcall(AR.PointTipAgain)
         AR.Sound("fold")
         return
     end
@@ -22343,11 +22370,13 @@ local function build()
             r.add:SetScript("OnLeave", function(self)
                 if addLeave then addLeave(self) end
                 if S.pointArmed then AR.PointArm(nil) end
+                p.addOver = nil
                 GameTooltip:Hide()
             end)
             -- (what the point would do: AR.POINT_SAYS)
             r.add:SetScript("OnEnter", function(self)
                 if addEnter then addEnter(self) end
+                p.addOver = r
                 if p.card and r.key then pcall(AR.PointTip, self, p.card, r.key) end
             end)
             r:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
@@ -25252,6 +25281,46 @@ AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE", fl
     gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, across = true, part = true, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
     top = 58, rule = 13, heads = 18, rows = 34,
     x = { name = 34, nameW = 150, bar = 192, dealt = 330, taken = 386, prevented = 456, healed = 512, lvl = 556, xp = 562, got = 698 } }
+-- WHAT A CARD ADDED TO OTHERS' HITS, IN A COLUMN AND A CORNER OF ITS OWN
+-- (0.1.1272; `AR.ASSIST = nil`: in Dealt, four corners, as before). The
+-- player, with a picture of the report: "how do we feel about a 5th
+-- dimension to the graph and columns for "Assist" for Damage, and peel
+-- that out of where i assume we're stacking "Might" buff contributions
+-- into straight Damage Done". It was so: what a hit owed to ANOTHER card
+-- (the Might it gave, the Mark it put on the one struck, a passive of
+-- its, an ability it brought back sooner: the hit's `cr` shares) was
+-- added to that card's Dealt, so a card with a small Attack read as the
+-- one that dealt most. Proposed and answered "Build it": Dealt is what a
+-- card's own hits did less what others added to them; Assist is what it
+-- added to others' hits. The two columns add up to what Dealt did, a
+-- card's part of the fight and the star are to the number what they
+-- were (the score still counts both). CLAUDE'S, told with the proposal:
+-- a Might on itself stays in Dealt; a healing brought back sooner stays
+-- under Healed; the column and the corner are there in every fight, with
+-- nothing in them where nobody added anything, so the table and the
+-- graph keep one shape. `w`: the column's width, everything right of it
+-- and the box that much further (the window holds it beside the graph
+-- and an expedition's health). The corners go round from the top:
+-- Dealt, Assist, Taken, Prevented, Healed.
+AR.ASSIST = { w = 52, word = "Assist",
+    parts = { { "dealt", "Dealt" }, { "assist", "Assist" }, { "taken", "Taken" }, { "prevented", "Prevented" }, { "healed", "Healed" } } }
+-- (where the table's columns stand, and how wide the box is without what
+-- is beside the table)
+function AR.RepX()
+    local V, A = AR.VICTORY, AR.ASSIST
+    if type(A) ~= "table" or not plain(A.w) then return V.x end
+    if not A.x then
+        local x = {}
+        for k, v in pairs(V.x) do x[k] = v + ((k ~= "nameW" and v > V.x.dealt) and A.w or 0) end
+        x.assist = V.x.dealt + A.w
+        A.x = x
+    end
+    return A.x
+end
+function AR.RepW()
+    local A = AR.ASSIST
+    return AR.VICTORY.w + ((type(A) == "table" and plain(A.w)) and A.w or 0)
+end
 -- What is seen of the word `t` seconds in: how strong, and how large;
 -- nothing before it and after.
 function AR.WonPose(t)
@@ -25639,7 +25708,7 @@ function AR.FoundShow(b, P, fs, top, nTip)
     P.fhead:Show()
     top = top + F.head
     local k = F.k
-    local x0 = ((b.wide or V.w) - #fs * F.slot) / 2
+    local x0 = ((b.wide or AR.RepW()) - #fs * F.slot) / 2
     for j, u in ipairs(fs) do
         local a = P.finds[j]
         if not a then
@@ -25715,7 +25784,7 @@ function AR.UpsShow(b, rep, top)
     end
     if #cs > 0 then
         local k, most = U.k, 0
-        local x0 = ((b.wide or V.w) - #cs * U.slot) / 2
+        local x0 = ((b.wide or AR.RepW()) - #cs * U.slot) / 2
         for j, u in ipairs(cs) do
             -- (its size first and for good, its creature after: a picture
             -- asked for in a frame scaled afterwards is wrong, fanPut)
@@ -25741,7 +25810,7 @@ function AR.UpsShow(b, rep, top)
     end
     if #as > 0 then
         local most, slot = 0, U.aslot or U.slot
-        local x0 = ((b.wide or V.w) - #as * slot) / 2
+        local x0 = ((b.wide or AR.RepW()) - #as * slot) / 2
         for j, u in ipairs(as) do
             local a = P.abils[j]
             if not a then
@@ -25788,7 +25857,7 @@ function AR.ReportOf(res, party, with)
     local n, rows = #(party or {}), {}
     for i = 1, n do
         local f = party[i]
-        rows[i] = { name = AR.Shown(f) or "", q = f.q, dealt = 0, healed = 0, taken = 0,
+        rows[i] = { name = AR.Shown(f) or "", q = f.q, dealt = 0, healed = 0, taken = 0, assist = 0, helped = 0,
             fell = (res.fell and res.fell[i]) and true or false, left = (res.left and res.left[i]) and true or false }
     end
     -- (who last put what on whom: by[victim][mark] = maker)
@@ -25849,8 +25918,10 @@ function AR.ReportOf(res, party, with)
                         local who = whose(key, e.a, e.t)
                         if who ~= e.a and plain(who) and rows[who] and plain(v) and v > 0 then
                             mine = mine - v
-                            add(who, "dealt", v)
+                            -- (what it added to another's hit: a column of its own, AR.ASSIST)
+                            add(who, AR.ASSIST and "assist" or "dealt", v)
                             add(who, "did", v * part)
+                            if AR.ASSIST then add(who, "helped", v * part) end
                         end
                     end
                 end
@@ -25935,19 +26006,19 @@ function AR.ReportOf(res, party, with)
     end
     local top, best, most, all, high = 0, nil, 0, 0, 0
     -- (the party's score by what it was made of: AR.SPREAD)
-    local sum = { dealt = 0, taken = 0, prevented = 0, healed = 0 }
+    local sum = { dealt = 0, taken = 0, prevented = 0, healed = 0, assist = 0 }
     for i = 1, n do
         local r = rows[i]
         if C then
             r.score = (EH > 0 and r.did / EH or 0) + (PH > 0 and (r.healed + r.prevented + C.taken * r.soaked) / PH or 0)
-            if EH > 0 then sum.dealt = sum.dealt + r.did / EH end
+            if EH > 0 then sum.dealt, sum.assist = sum.dealt + (r.did - r.helped) / EH, sum.assist + r.helped / EH end
             if PH > 0 then
                 sum.healed, sum.prevented, sum.taken = sum.healed + r.healed / PH, sum.prevented + r.prevented / PH, sum.taken + C.taken * r.soaked / PH
             end
             r.prevented = floor(r.prevented + 0.5)
             all, high = all + r.score, max(high, r.score)
         end
-        r.dealt, r.healed, r.taken = floor(r.dealt + 0.5), floor(r.healed + 0.5), floor(r.taken + 0.5)
+        r.dealt, r.healed, r.taken, r.assist = floor(r.dealt + 0.5), floor(r.healed + 0.5), floor(r.taken + 0.5), floor(r.assist + 0.5)
         if (res.won or (AR.FLEE_MID and res.out == "fled")) and not r.left then r.xp = r.fell and AR.FellXp(with.xp) or (plain(with.xp) and with.xp or 0) end
         if type(with.rose) == "table" and (with.rose[i] or 0) > 0 then
             r.lv = (type(with.cards) == "table" and with.cards[i] and plain(with.cards[i].lv)) and with.cards[i].lv or true
@@ -26030,7 +26101,7 @@ function AR.SpreadOf(sum)
     local SP = AR.SPREAD
     if not SP or type(sum) ~= "table" then return nil end
     local all, top, out = 0, 0, {}
-    for i, p in ipairs(SP.parts) do
+    for i, p in ipairs(AR.ASSIST and AR.ASSIST.parts or SP.parts) do
         local v = plain(sum[p[1]]) and max(0, sum[p[1]]) or 0
         out[i] = { p[1], p[2], v }
         all, top = all + v, max(top, v)
@@ -26045,7 +26116,7 @@ function AR.SpreadMake(b)
     local web = CreateFrame("Frame", nil, b.box)
     web:SetSize(2, 2)
     web:SetFrameLevel(b.box:GetFrameLevel() + 2)
-    local n = #SP.parts
+    local n = #(AR.ASSIST and AR.ASSIST.parts or SP.parts)
     web.ux, web.uy, web.tri, web.edge, web.word = {}, {}, {}, {}, {}
     for i = 1, n do
         local ang = math.rad(90 - (i - 1) * 360 / n)
@@ -26133,7 +26204,7 @@ function AR.ReportMake()
     if not win then return nil end
     if win.report then return win.report end
     local V = AR.VICTORY
-    local X = V.x
+    local X = AR.RepX()
     local b = CreateFrame("Button", nil, win)
     b:SetAllPoints(win)
     b:SetFrameStrata("DIALOG")
@@ -26142,7 +26213,7 @@ function AR.ReportMake()
     -- (a click beside the box: put away, the table to look at)
     b:SetScript("OnClick", function() AR.ReportOff() end)
     local box = CreateFrame("Frame", nil, b)
-    box:SetSize(V.w, 200)
+    box:SetSize(AR.RepW(), 200)
     box:SetPoint("CENTER", b, "CENTER", 0, 0)
     box:SetFrameLevel(b:GetFrameLevel() + 2)
     if box.EnableMouse then box:EnableMouse(true) end
@@ -26160,7 +26231,7 @@ function AR.ReportMake()
     -- then have sub-columns under that with Taken, Prevented, Healed, etc".
     -- DAMAGE over a rule, and under it Dealt, Taken, Prevented, Healed.
     local tbl = CreateFrame("Frame", nil, box)
-    tbl:SetSize(V.w, 10)
+    tbl:SetSize(AR.RepW(), 10)
     tbl:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -V.top)
     tbl:SetFrameLevel(box:GetFrameLevel() + 1)
     b.tbl = tbl
@@ -26169,7 +26240,7 @@ function AR.ReportMake()
     local rest = tbl
     if AR.REPORT_HP then
         rest = CreateFrame("Frame", nil, tbl)
-        rest:SetSize(V.w, 10)
+        rest:SetSize(AR.RepW(), 10)
         rest:SetPoint("TOPLEFT", tbl, "TOPLEFT", 0, 0)
         rest:SetFrameLevel(tbl:GetFrameLevel())
     end
@@ -26182,12 +26253,15 @@ function AR.ReportMake()
     b.rule:SetSize(X.healed - X.dealt + 30, 1)
     b.rule:SetColorTexture(1, 1, 1, 0.12)
     b.heads = {}
-    for _, h in ipairs({ { "Dealt", X.dealt }, { "Taken", X.taken }, { "Prevented", X.prevented }, { "Healed", X.healed } }) do
+    local heads = { { "Dealt", X.dealt }, { "Taken", X.taken }, { "Prevented", X.prevented }, { "Healed", X.healed } }
+    if AR.ASSIST and X.assist then table.insert(heads, 2, { AR.ASSIST.word, X.assist }) end
+    for _, h in ipairs(heads) do
         local fs = text(rest, 9, false, T.textDim)
         fs:SetPoint("TOPRIGHT", rest, "TOPLEFT", h[2], -V.heads)
         fs:SetText(h[1])
         b.heads[#b.heads + 1] = fs
         if h[1] == "Prevented" then b.prevHead = fs end
+        if AR.ASSIST and h[1] == AR.ASSIST.word then b.assistHead = fs end
     end
     -- (over the bar, where it is a card's part in the fight: AR.CREDIT)
     b.barHead = text(rest, 9, false, T.textDim)
@@ -26231,6 +26305,10 @@ function AR.ReportMake()
         for _, k in ipairs({ "dealt", "healed", "prevented", "taken", "lvl", "got" }) do
             r[k] = text(rest, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
             r[k]:SetPoint("TOPRIGHT", rest, "TOPLEFT", X[k], y)
+        end
+        if AR.ASSIST and X.assist then
+            r.assist = text(rest, 10, false)
+            r.assist:SetPoint("TOPRIGHT", rest, "TOPLEFT", X.assist, y)
         end
         -- (its xp to the next level: the whole of it, what is new of it
         -- brighter, and the level that follows)
@@ -26337,7 +26415,7 @@ function AR.ReportHpOf(rep, a, cardList, party)
     return any
 end
 function AR.ReportHpMake(tbl, r, y)
-    local HP, X = AR.REPORT_HP, AR.VICTORY.x
+    local HP, X = AR.REPORT_HP, AR.RepX()
     r.hpNum = text(tbl, 10, true)
     r.hpNum:SetPoint("TOPRIGHT", tbl, "TOPLEFT", X.bar + HP.num, y)
     r.hpBg = tbl:CreateTexture(nil, "BORDER")
@@ -26408,6 +26486,7 @@ function AR.ReportShow(rep)
             r.healed:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
             r.taken:SetText(d.taken > 0 and tostring(d.taken) or "")
             r.prevented:SetText((plain(d.prevented) and d.prevented > 0) and tostring(d.prevented) or "")
+            if r.assist then r.assist:SetText((plain(d.assist) and d.assist > 0) and tostring(d.assist) or "") end
             local got, gc = "", T.textDim
             if d.left then got = "Withdrew"
             elseif d.lv then got, gc = (plain(d.lv) and ("Level " .. d.lv) or "Level up"), GOLD
@@ -26430,7 +26509,7 @@ function AR.ReportShow(rep)
             r.xpNew:SetShown(fresh >= 1)
             r.xpNew:SetWidth(max(1, fresh))
             r.xpNew:ClearAllPoints()
-            r.xpNew:SetPoint("TOPLEFT", b.rest or b.tbl, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
+            r.xpNew:SetPoint("TOPLEFT", b.rest or b.tbl, "TOPLEFT", AR.RepX().xp + max(0, whole - fresh), r.xpNew.y)
         end
         if r.hpNum then AR.ReportHpRow(r, d, rep.hp) end
     end
@@ -26442,11 +26521,12 @@ function AR.ReportShow(rep)
         b.rest:SetPoint("TOPLEFT", b.tbl, "TOPLEFT", hpW, 0)
     end
     b.prevHead:SetShown(rep.top ~= nil)
+    if b.assistHead then b.assistHead:SetShown(rep.top ~= nil) end
     b.barHead:SetShown(rep.top ~= nil)
     -- (the box wider where the party's parts stand beside the table: AR.SPREAD)
     local SP = AR.SPREAD
     local spread = (SP and b.spread and type(rep.spread) == "table") and rep.spread or nil
-    b.wide = V.w + hpW + (spread and SP.w or 0)
+    b.wide = AR.RepW() + hpW + (spread and SP.w or 0)
     b.box:SetWidth(b.wide)
     -- (what rose, as its card, and the table under it: AR.UPS)
     local top = V.top
@@ -26492,7 +26572,7 @@ function AR.ReportShow(rep)
     local low = 0
     if b.spread then
         local cy = max(top + (SP and SP.high or 0), top + (V.rows + n * V.row) / 2 + 4)
-        local okS, shown = pcall(AR.SpreadShow, b, spread, V.w + hpW + (SP and SP.w or 0) / 2 - 6, cy)
+        local okS, shown = pcall(AR.SpreadShow, b, spread, AR.RepW() + hpW + (SP and SP.w or 0) / 2 - 6, cy)
         if okS and shown then low = cy + SP.high + 10 end
     end
     b.box:SetHeight(max(low, -y + 54 + (offered and 18 or 0)))
