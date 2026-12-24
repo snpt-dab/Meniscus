@@ -237,7 +237,7 @@ AR.TIERS = {
 -- How often a kill is a card, and the least its tier can be, by what was
 -- killed. An ELITE is found as often as anything (every creature of a
 -- dungeon is one) and is Uncommon at least; a rare creature Rare; a boss
--- Epic. `talk`: someone talked to (one try a day each); `friend`: how often
+-- Epic. `talk`: someone talked to (one try an hour each: AR.TALK_EVERY); `friend`: how often
 -- a kill's card in a group is a card of someone in the group.
 -- HALVED (0.1.958). The player, told the odds (a kill 1 in 25, a rare 1 in
 -- 6, a boss 1 in 3, a talk 1 in 20): "let's lower all chances by 50%".
@@ -6262,7 +6262,8 @@ end
 --   foe = "pack" while packs are fought (none: bosses), pack = the key of
 --   the pack chosen, packs = { [a pack's key] = wins }
 --   fights, won, fallen, rolls (chances so far), found, uid, starter
---   talked = { [creature] = day }, talkDay
+--   talked = { [creature] = the time of the last try (a day's number
+--   before AR.TALK_EVERY) }, talkDay
 --   luck (lucky finds left), folded (cards spent on another), offered
 --   inn = { [character] = the time its rest is counted up to, while it rests }
 --   rev (2 since the rework: a deck of before it had `dead` cards)
@@ -7623,7 +7624,7 @@ function AR.RestLeave()
 end
 
 -- FINDING CARDS. A kill counted by the bestiary is one chance; so is
--- talking to someone (once a day each). `roll` is a number from 0 to 1
+-- talking to someone (once an hour each). `roll` is a number from 0 to 1
 -- (the test hands its own).
 local function dice() return math.random() end
 -- Someone of your group, by chance: { n, c, l }, or nil.
@@ -7925,16 +7926,45 @@ function AR.KillRoll(id, roll)
     local item = also.abil and AR.AbilRoll(a, f, roll) or nil
     return card, item, also.arm and AR.ArmRoll(a, f, roll) or nil
 end
+-- SOMEONE TALKED TO: ONE TRY AN HOUR (0.1.1269; `AR.TALK_EVERY = nil`: one
+-- a day each, as before). The player: "let's change the once daily chance
+-- to get a card from an NPC, to once an hour and i'll try that out". So
+-- `talked[creature]` is the TIME of the last try with that one, and the
+-- next is taken `AR.TALK_EVERY` seconds on: an hour from that try, not by
+-- the clock's hours (Claude's reading of "once an hour"). The chance of a
+-- try is untouched (AR.DROP.talk). What is on file from the days of one a
+-- day is a day's number, far under any time, so it counts as long ago;
+-- a clock set back lets a try through. Tries older than that are taken
+-- off the list when the day changes, so it stays short.
+AR.TALK_EVERY = 3600
+function AR.TalkDue(a, id, now)
+    local every = AR.TALK_EVERY
+    if type(a.talked) ~= "table" then a.talked = {} end
+    local day = floor(now / 86400)
+    if not plain(every) then
+        if a.talkDay ~= day then a.talkDay, a.talked = day, {} end
+        if a.talked[id] then return false end
+        a.talked[id] = day
+        return true
+    end
+    if a.talkDay ~= day then
+        a.talkDay = day
+        for k, was in pairs(a.talked) do
+            if not plain(was) or was > now or now - was >= every then a.talked[k] = nil end
+        end
+    end
+    local was = a.talked[id]
+    if plain(was) and was <= now and now - was < every then return false end
+    a.talked[id] = now
+    return true
+end
 function AR.TalkRoll(id, roll)
     local a = AR.Bank()
     if not a or not plain(id) or id <= 0 then return nil end
     roll = roll or dice
     -- (nor does a talk with a faction's hero throw for its card)
     if AR.IsHero(id) then return nil end
-    local day = floor((time and time() or 0) / 86400)
-    if a.talkDay ~= day then a.talkDay, a.talked = day, {} end
-    if a.talked[id] then return nil end
-    a.talked[id] = day
+    if not AR.TalkDue(a, id, time and time() or 0) then return nil end
     local mine = (UnitLevel and select(2, pcall(UnitLevel, "player"))) or nil
     local f = AR.Fighter(id, 1, true, plain(mine) and mine or nil)
     if not f then return nil end
@@ -17478,7 +17508,17 @@ function AR.LiveRun(d, t, al)
     -- (nor does anyone leave the board for it: AR.RUN_STAY)
     local seats = (onRun and AR.RUN_STAY) and AR.RunSeats(L.a) or nil
     -- (for a balance pass, on the player's own machine: AR.DATA)
-    local dataWas = AR.DataOn() and select(2, pcall(AR.DataBefore, S.cards, S.party)) or nil
+    -- (WHAT BECAME OF THE NOTE, 0.1.1269: read on 2026-12-24, the saved
+    -- file held twenty fights of the record since 0.1.1228 and not one
+    -- "fight" note or count, with no fault on file; every replay of the
+    -- same deck writes one. Not found by reading, so each fight now says
+    -- in `MinimalUIDB.arenadatasay` how far its note got: READ IT FIRST.)
+    local dataWas, dataSay = nil, "not this machine"
+    if AR.DataOn() then
+        local okD, was = pcall(AR.DataBefore, S.cards, S.party)
+        dataWas = (okD and type(was) == "table") and was or nil
+        dataSay = dataWas and "before the fight: read" or ("before the fight: " .. (okD and ("a " .. type(was)) or tostring(was)))
+    end
     -- (a party far above the meeting's level keeps a part: AR.OVER_LV)
     local overPart = select(2, pcall(AR.OverPart, S.cards, L.a.meet))
     S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5, overPart)
@@ -17510,7 +17550,11 @@ function AR.LiveRun(d, t, al)
         local okA, arm = pcall(AR.WinArm, L.a, got, S.cast and S.cast.win or 0.5, nil, overPart)
         S.foundArm = okA and arm or nil
     end
-    if dataWas then pcall(AR.DataFight, dataWas, got, L.a, L.a.meet) end
+    if dataWas then
+        local okD, note = pcall(AR.DataFight, dataWas, got, L.a, L.a.meet)
+        dataSay = okD and (type(note) == "table" and "kept" or "nothing kept") or ("the note: " .. tostring(note))
+    end
+    if AR.DATA and type(MinimalUIDB) == "table" then MinimalUIDB.arenadatasay = tostring(ns.version) .. ": " .. dataSay end
     L.a.meet = nil
     return true
 end

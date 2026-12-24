@@ -427,6 +427,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('PATHS = AR.PATHS; AR.PATHS = nil')
     # (and after a boss only the fallen stand up: section 185)
     r.execute('UP_ALL = AR.UP_ALL; AR.UP_ALL = nil')
+    # (and someone talked to is one try a day: an hour, since 0.1.1269, is section 186's)
+    r.execute('TALK_EVERY = AR.TALK_EVERY; AR.TALK_EVERY = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -18420,6 +18422,75 @@ check('185a the switch (AR.UP_ALL), put away for the older checks; without it on
 check('185b AFTER A BOSS EVERY HURT CARD IS GIVEN WHAT THE FALLEN ARE ("Same for all"): half on top of what it has, the fallen up at half, nobody over whole, and the card that survived is ahead of the one that fell',
       all(ub.eval('nowB[%d]' % i) is True for i in range(1, 7)), [ub.eval('nowB[%d]' % i) for i in range(1, 7)])
 check('185c the guide says it', "or until the boss is beaten. A boss beaten gives every card half of its health back." in io.open('Guide.lua', encoding='utf-8').read(), None)
+
+# 186. SOMEONE TALKED TO: ONE TRY AN HOUR (0.1.1269). "let's change the once daily chance to get a card from an NPC, to once an hour and i'll try that out".
+th = fresh(three=False)
+th.execute(r"""
+OFF186 = AR.TALK_EVERY == nil and TALK_EVERY == 3600
+a = AR.Bank(); PRINTS = {}
+DAY = 86400
+function try(id, at, v) CLOCK = at; local was = a.rolls; local card = AR.TalkRoll(id, fixed(v or 0.5)); return a.rolls - was, card end
+-- (as before: one a day each, by the day's number)
+wasA = { try(30, DAY * 100 + 10) == 1, try(30, DAY * 100 + 10 + 5 * 3600) == 0, try(30, DAY * 101 + 10) == 1, a.talked[30] == 101 }
+-- (now: an hour from the last try with that one)
+AR.TALK_EVERY = TALK_EVERY
+T0 = DAY * 101 + 600
+nowB = { try(30, T0) == 1,                       -- what is on file is a day's number: long ago
+    a.talked[30] == T0,
+    try(30, T0 + 3599) == 0,                     -- inside the hour: none
+    try(35, T0 + 1800) == 1,                     -- another has an hour of its own
+    try(30, T0 + 3600) == 1,                     -- the hour is up
+    try(30, T0 + 3600 + 3599) == 0,              -- and counted from THAT try
+    try(35, T0 + 1800 + 3600) == 1 }
+-- (over midnight the hour still holds, and tries of over an hour ago leave the list)
+M = DAY * 102 - 600
+try(30, M); try(35, M - 3000)
+nowB[8] = try(30, DAY * 102 + 60) == 0 and a.talkDay == 102
+nowB[9] = a.talked[35] == nil and a.talked[30] == M
+nowB[10] = try(35, DAY * 102 + 61) == 1
+-- (a clock set back does not shut anyone out; the chance of a try is as it was, and a try can still find)
+nowB[11] = try(30, M - 5000) == 1
+d, card = try(31, DAY * 103, 1 / 45)
+nowB[12] = d == 1 and card == nil and AR.DROP.talk == 1 / 45
+d, card = try(31, DAY * 103 + 3600, 1 / 45 - 0.001)
+nowB[13] = d == 1 and type(card) == "table" and card.id == 31 and card.how == "talk"
+-- (a faction's hero and what is no creature: no try, as before)
+nowB[14] = try(-5, DAY * 104) == 0 and try(nil, DAY * 104) == 0
+""")
+check('186a the switch (AR.TALK_EVERY, an hour), put away for the older checks; without it one try a day each',
+      th.eval('OFF186') is True and all(th.eval('wasA[%d]' % i) is True for i in range(1, 5)), [th.eval('wasA[%d]' % i) for i in range(1, 5)])
+check('186b SOMEONE TALKED TO: ONE TRY AN HOUR ("once an hour and i\'ll try that out"): an hour from the last try with that one, each on a clock of their own, over midnight too; a day\'s number left on file counts as long ago, old tries leave the list, a clock set back shuts nobody out; the chance of a try is untouched',
+      all(th.eval('nowB[%d]' % i) is True for i in range(1, 15)), [th.eval('nowB[%d]' % i) for i in range(1, 15)])
+
+# 187. WHAT BECAME OF A FIGHT'S NOTE (0.1.1269). The saved file of 2026-12-24 held twenty fights of the record since 0.1.1228 and not one "fight" note; nothing found by reading, so every fight says how far its note got.
+ds = fresh(ZB, three=False, dice=True)
+ds.execute(r"""
+AR.FOE = FOE; AR.HEALTH_HITS = HEALTH_HITS; AR.CREDIT = CREDIT; AR.RECORD = RECORD; ns.version = "0.1.test"
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+function fight() for _, c in ipairs(a.deck) do c.st, c.sr = nil, nil end
+    a.meet = nil; a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); S.state = "ready"; S.paused = nil; AR:Refresh(); AR:Scout(); AR:Fight()
+    AR:Finish(); return MinimalUIDB.arenadatasay end
+function notes() local d = MinimalUIDB.arenadata; return d and #d.list or 0 end
+-- (a tester's machine: said, and nothing kept)
+sayB = { fight() == "0.1.test: not this machine", MinimalUIDB.arenadata == nil }
+-- (the player's: kept, and said so)
+MinimalUIDB.features = { arena = true }
+n0 = notes(); sayB[3] = fight() == "0.1.test: kept"; sayB[4] = notes() == n0 + 1
+-- (a fault before the fight, and one in the note: said in words, the fight settled all the same)
+keepB, keepF = AR.DataBefore, AR.DataFight
+AR.DataBefore = function() error("no vigor to read") end
+w = fight(); sayB[5] = type(w) == "string" and w:find("before the fight: ", 1, true) ~= nil and w:find("no vigor to read", 1, true) ~= nil and notes() == n0 + 1 and a.meet == nil
+AR.DataBefore = function() return "words" end
+sayB[6] = fight() == "0.1.test: before the fight: a string"
+AR.DataBefore = keepB; AR.DataFight = function() error("the note broke") end
+w = fight(); sayB[7] = type(w) == "string" and w:find("the note: ", 1, true) ~= nil and w:find("the note broke", 1, true) ~= nil and a.meet == nil
+AR.DataFight = function() return nil end
+sayB[8] = fight() == "0.1.test: nothing kept"
+AR.DataFight = keepF; sayB[9] = fight() == "0.1.test: kept"
+""")
+check('187a WHAT BECAME OF A FIGHT\'S NOTE: every fight says in the saved file how far its note got: not this machine, kept, nothing kept, or the fault in words, before the fight or in the note; the fight is settled whatever it says',
+      all(ds.eval('sayB[%d]' % i) is True for i in range(1, 10)), [ds.eval('sayB[%d]' % i) for i in range(1, 10)] + [ds.eval('MinimalUIDB.arenadatasay')])
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
