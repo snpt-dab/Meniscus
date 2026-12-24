@@ -2172,7 +2172,8 @@ end
 -- the whole number itself, the dice stopping short of 1), a hurt by the
 -- round, a healing, a shield and a regen as the fight rounds them. With no
 -- card known (the inventory with no page open) the share is said still.
--- The report of a level risen says shares still (AR.UpAbil). Claude's: the
+-- The report of a level risen said shares still until 0.1.1265 (AR.UpAbil,
+-- AR.UP_NUMS: the card's numbers there too now). Claude's: the
 -- range and not one number, and all of the above but the asking.
 AR.TIP_NUM = { low = 0.55 }
 function AR.NumRange(x)
@@ -25314,18 +25315,35 @@ function AR.UpAbil(f, item)
         end
     end
     local a, b = AR.AbilLines(item.d, f, lv - 1, true) or {}, AR.AbilLines(item.d, f, lv, true) or {}
+    -- (and as the card's own numbers, where the card is known: AR.UP_NUMS)
+    local an, bn
+    if AR.UP_NUMS then
+        an, bn = AR.AbilLines(item.d, f, lv - 1) or {}, AR.AbilLines(item.d, f, lv) or {}
+        if #an ~= #a or #bn ~= #b then an, bn = nil, nil end
+    end
     for i = 1, #b do
-        if a[i] and a[i] ~= b[i] then
-            local na, nb, at, to = {}, {}, {}, {}
-            for s, n, e in a[i]:gmatch("()(%+?%d[%d%.]*%%?)()") do na[#na + 1], at[#at + 1], to[#to + 1] = n, s, e end
-            for n in b[i]:gmatch("(%+?%d[%d%.]*%%?)") do nb[#nb + 1] = n end
+        local x, y, num = a[i], b[i], false
+        -- (the line as the tooltip has it, at both levels; with no card
+        -- known that is the share itself)
+        local known = an and an[i] and bn[i] and true or false
+        if known and an[i] ~= bn[i] then x, y, num = an[i], bn[i], true end
+        if x and x ~= y then
+            local na, at, to = AR.UpNums(x, num)
+            local nb = AR.UpNums(y, num)
             for j = 1, #na do
                 if nb[j] and na[j] ~= nb[j] then
-                    lines[#lines + 1] = AR.UpWords(a[i], at[j], to[j], na[j], nb[j])
+                    lines[#lines + 1] = AR.UpWords(x, at[j], to[j], na[j], nb[j])
                     -- (what a level added, by its name: "Self: missed 13%
                     -- more" is Blur; AR.LEVEL_FX)
-                    for _, l in ipairs(AR.LEVEL_FX and AR.GrowOf(ab0, lv) and AR.GrowSays(item.d, f, lv, true) or {}) do
-                        if l[1] == b[i] then lines[#lines] = { AR.FX[l[2]].word, na[j], nb[j] } end
+                    for _, l in ipairs(AR.LEVEL_FX and AR.GrowOf(ab0, lv) and AR.GrowSays(item.d, f, lv, not num) or {}) do
+                        if l[1] == y then lines[#lines] = { AR.FX[l[2]].word, na[j], nb[j] } end
+                    end
+                    -- (numbers that read the same at both levels: the share,
+                    -- and what it is a share of)
+                    if known and not num then
+                        local e, after = lines[#lines], x:sub(to[j])
+                        local of = (after:sub(1, 5) == " Base" and " Base") or ((str(AR.OWN) and after:sub(1, #AR.OWN) == AR.OWN) and " Health") or nil
+                        if of and not tostring(e[3]):find(of, 1, true) then e[3] = tostring(e[3]) .. of end
                     end
                     break
                 end
@@ -25333,6 +25351,37 @@ function AR.UpAbil(f, item)
         end
     end
     return lines
+end
+-- A RISE IS SAID IN THE CARD'S OWN NUMBERS (0.1.1265; `AR.UP_NUMS = nil`:
+-- in shares of the Base, as until then). The player, with a picture of the
+-- report (an ability's card with its tooltip "Damage 7-12" and under it
+-- "Damage 65% > 72%"): "this card says damage 7-12, but doesn't read
+-- anything about % of base, so this is confusing." READ: the tooltip has
+-- said the card's own numbers since AR.TIP_NUM, and the report's line was
+-- left in shares then (Claude's, at the time): two ways of saying one
+-- thing, side by side. NOW the line is worked out from the same lines the
+-- tooltip shows, at the level before and at this one, for the card that
+-- has the ability: "Damage 6-11 > 7-12". A range is one number here
+-- (AR.UpNums). Where the card's numbers read the SAME at both levels (a
+-- small heal: 3 and 3) the share is said as before and with what it is a
+-- share of ("65% > 72% Base"; of its own health: "55% > 60% Health"), so a
+-- rise never shows nothing. With no card
+-- known: shares, as before. Claude's: all but the asking.
+AR.UP_NUMS = true
+-- The numbers of a line, where each begins and where it ends (the place
+-- after it); `ranges`: "6-11" is one.
+function AR.UpNums(l, ranges)
+    local ns, at, to = {}, {}, {}
+    local pos = 1
+    while pos <= #l do
+        local s, e, n = l:find("(%+?%d[%d%.]*%%?)", pos)
+        if not s then break end
+        local tail = (ranges and not n:find("%", 1, true)) and l:match("^%-%d+", e + 1) or nil
+        if tail then n, e = n .. tail, e + #tail end
+        ns[#ns + 1], at[#at + 1], to[#to + 1] = n, s, e + 1
+        pos = e + 1
+    end
+    return ns, at, to
 end
 -- (what stands for a line there, in few words: the number at `s` to `e`
 -- of the line `l` was `was` and is `now`. A status by its name alone

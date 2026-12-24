@@ -419,6 +419,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_HOLD = AR.MERGE_HOLD; AR.MERGE_HOLD = nil')
     # (and the merge box says nothing of the new card's skills, names its slots only when their number changes and counts what the other two wear among what is kept: the skills, the slots and the line, since 0.1.1263, are section 180's)
     r.execute('MERGE_SEE = AR.MERGE_SEE; AR.MERGE_SEE = nil')
+    # (and the report of a level risen says shares of the Base: the card's own numbers there, since 0.1.1265, are section 181's)
+    r.execute('UP_NUMS = AR.UP_NUMS; AR.UP_NUMS = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -17991,6 +17993,68 @@ check('180c THE BOX ("a complete preview of the new card including skills, avail
 check('180d the merge leaves the card trained as shown, and what was slotted on a lost card is in the inventory', all(v is True for v in all180('doneD', 2)), all180('doneD', 2))
 check('180e trained in nothing: no section, the line all the same; trained in more than the list holds: the first eight and a heading that counts', all(v is True for v in all180('noneE', 2)), all180('noneE', 2))
 check('180f the guide says it', "Skill in every ability carries over at its highest, and what the two lost cards had slotted returns to the inventory." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
+
+# 181. A RISE IS SAID IN THE CARD'S OWN NUMBERS (0.1.1265). The player, with a picture of the report (an ability's tooltip "Damage 7-12", under its card "Damage 65% > 72%"): "this card says damage 7-12, but doesn't read anything about % of
+# base, so this is confusing."
+dv = fresh(ZB, three=False)
+ce181, cx181 = dv.eval, dv.execute
+def all181(name, n):
+    return [ce181('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx181(r"""
+OFF181 = AR.UP_NUMS == nil
+AR.HEALTH_HITS = HEALTH_HITS; AR.REGEN = REGEN; AR.LEVEL_FX = LEVEL_FX; AR.TIP_NUM = TIP_NUM; AR.ATTACK_CARD = ATTACK_CARD; AR.POINT_SAYS = POINT_SAYS; AR.ARCANE = ARCANE
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.arms = {}; a.meet = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true); W.p = { int = 6, spi = 3 }
+f = AR.OfCard(W, 1)
+function say(ff, d, lv) local o = {}; for _, l in ipairs(AR.UpAbil(ff, { d = d, lv = lv })) do o[#o + 1] = tostring(l[1]) .. " " .. tostring(l[2]) .. ">" .. tostring(l[3]) end; return table.concat(o, " / ") end
+-- a. the switch off: shares, as the older checks have it, with the card's numbers known or not
+offA, offNo = say(f, "blaze", 2), say(nil, "blaze", 2)
+knob = { OFF181 and UP_NUMS == true, offA:find("%%") ~= nil and offA:find("%d%-%d") == nil and offA:find("Base", 1, true) == nil and offA == offNo }
+AR.UP_NUMS = UP_NUMS
+-- b. on: the line is the tooltip's own, at the level before and at this one; a range is one number
+U = AR.UpAbil(f, { d = "blaze", lv = 2 }); t1, t2 = AR.AbilLines("blaze", f, 1), AR.AbilLines("blaze", f, 2)
+w1, w2 = (AR.UpNums(t1[1], true))[1], (AR.UpNums(t2[1], true))[1]
+numB = { #U >= 1 and U[1][2] == w1 and U[1][3] == w2 and w1 ~= w2 and w2:find("%d%-%d") ~= nil and U[1][1] == "Spell damage", t2[1] == U[1][1] .. " " .. U[1][3] and t1[1] == U[1][1] .. " " .. U[1][2],
+    say(f, "blaze", 2) ~= offA }
+-- (numbers that read the same at both levels: the share, and what it is a share of)
+same = nil; for i = 2, #t2 do if t1[i] == t2[i] then same = i end end
+sh1, sh2 = AR.AbilLines("blaze", f, 1, true), AR.AbilLines("blaze", f, 2, true)
+last = U[#U]
+numB[4] = same ~= nil and sh1[same] ~= sh2[same] and #U == 2 and tostring(last[2]):find("%%") ~= nil and tostring(last[3]):find("%% Base$") ~= nil and sh2[same]:find(last[3], 1, true) ~= nil
+-- (no card known: shares as before, and nothing said of a Base)
+numB[5] = say(nil, "blaze", 2) == offNo
+-- c. the numbers of a line
+n1, a1, e1 = AR.UpNums("Damage 6-11", true); n2 = AR.UpNums("Damage 6-11", false); n3, a3, e3 = AR.UpNums("+10% per hit, 3 rounds, 65%-70 odd, 5", true); n4 = AR.UpNums("none here", true)
+toksC = { #n1 == 1 and n1[1] == "6-11" and a1[1] == 8 and e1[1] == 12, #n2 == 2 and n2[1] == "6" and n2[2] == "11",
+    #n3 == 5 and n3[1] == "+10%" and n3[2] == "3" and n3[3] == "65%" and n3[4] == "70" and n3[5] == "5" and a3[1] == 1 and e3[1] == 5, #n4 == 0 }
+-- d. every ability at every level still says something, and never a share where the tooltip has a number for it
+none, mixed = "", ""
+for _, d in ipairs(AR.ABILS) do
+    if AR.ABIL[d].art then
+        for lv = 2, AR.ABIL_TOP do
+            local u = AR.UpAbil(f, { d = d, lv = lv })
+            if #u == 0 then none = none .. d .. lv .. " " end
+            for _, l in ipairs(u) do
+                if l[2] and tostring(l[2]):find("%%") and tostring(l[3]):find("%%") and not tostring(l[3]):find("Base", 1, true) and not tostring(l[3]):find("Health", 1, true) then
+                    -- (a share with no Base named: the tooltip's line must say that very share)
+                    local seen = false
+                    for _, tl in ipairs(AR.AbilLines(d, f, lv) or {}) do if tl:find(tostring(l[3]), 1, true) then seen = true end end
+                    if not seen then mixed = mixed .. d .. lv .. ":" .. tostring(l[3]) .. " " end
+                end
+            end
+        end
+    end
+end
+allD = { none == "", mixed == "" }
+-- (a share of its own health that reads the same in numbers; and one a level's status names)
+allD[3] = say(f, "barge", 3):find("^Damage %d+%%>%d+%% Health$") ~= nil and say(f, "daze", 3):find("^Poison %d+%%>%d+%% Base$") ~= nil
+""")
+check('181a the switch (AR.UP_NUMS), put away for the older checks: without it a rise is said in shares of the Base, the card known or not', all(v is True for v in all181('knob', 2)), (all181('knob', 2), ce181('offA')))
+check('181b A RISE IN THE CARD\'S OWN NUMBERS ("this card says damage 7-12, but doesn\'t read anything about % of base"): the line is the tooltip\'s own at the level before and at this one, a range one number; numbers that read the same at both levels give the share and say Base; no card known: shares as before',
+      all(v is True for v in all181('numB', 5)), (all181('numB', 5), ce181('say(f, "blaze", 2)')))
+check('181c the numbers of a line: a range is one where asked, a percent never begins one', all(v is True for v in all181('toksC', 4)), all181('toksC', 4))
+check('181d every ability at every level still says something, and a share is said without its Base only where the tooltip says that share too', all(v is True for v in all181('allD', 3)), (ce181('none'), ce181('mixed'), ce181('say(f, "barge", 3)'), ce181('say(f, "daze", 3)')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
