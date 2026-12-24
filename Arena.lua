@@ -23915,6 +23915,10 @@ function AR.MergeFacts(a, card, keep)
     local lv0, owed0, slots0 = max(1, plain(card.lv) and floor(card.lv) or 1), AR.Owed(card), AR.SlotsOf(card)
     now.q = q
     if pick and AR.MERGE_PICK then now.gift = pick end
+    -- (and trained as it will be: the higher of each ability, AR.SkillFold)
+    if AR.MERGE_SEE then
+        for i = 1, AR.MERGE - 1 do AR.SkillFold(now, mates[i]) end
+    end
     AR.Gain(now, xp)
     local _, t1 = AR.TierOf(now)
     return { q0 = q0, q = q, lv0 = lv0, lv = now.lv, cap0 = t0.cap, cap = t1.cap, slots0 = slots0, slots = AR.SlotsOf(now), xp = xp, more = max(0, AR.Owed(now) - owed0), pool = pool,
@@ -23975,7 +23979,8 @@ function AR.MergeRows(F, now)
     end
     if F.lv > F.lv0 then add("Level", F.lv0, F.lv) end
     add("Maximum level", F.cap0, F.cap)
-    if F.slots ~= F.slots0 then add("Ability slots", F.slots0, F.slots) end
+    if F.slots ~= F.slots0 then add("Ability slots", F.slots0, F.slots)
+    elseif AR.MERGE_SEE then out[#out + 1] = { word = "Ability slots", b = F.slots } end
     if F.more > 0 then out[#out + 1] = { word = "Points to place", b = "+" .. F.more, tone = "up" } end
     local was = AR.OfCard(F.of, AR.scale or 1)
     now = now or AR.OfCard(F.card, AR.scale or 1)
@@ -24000,8 +24005,10 @@ function AR.MergeSides(F)
         if g.d ~= F.keep and AR.ABIL[g.d] then lose[#lose + 1] = AR.ABIL[g.d].word end
     end
     if F.xp > 0 then keep[#keep + 1] = "+" .. F.xp .. " xp from the other two" end
-    if AR.SKILL_ON_CARD then keep[#keep + 1] = "Highest skill of the three" end
-    if F.abils + F.arms > 0 then keep[#keep + 1] = "What the other two wear" end
+    -- (the player's words, 0.1.1263: "reword it to: "All trained skills"")
+    if AR.SKILL_ON_CARD then keep[#keep + 1] = "All trained skills" end
+    -- (with AR.MERGE_SEE a line under both columns says it, always)
+    if F.abils + F.arms > 0 and not AR.MERGE_SEE then keep[#keep + 1] = "What the other two wear" end
     if F.pool > 0 then keep[#keep + 1] = F.pool .. (F.pool == 1 and " stat point" or " stat points") .. ", for any card" end
     return keep, lose
 end
@@ -24203,6 +24210,14 @@ function AR.MergeBoxMake()
                 if MinimalUIDB then MinimalUIDB.arenamergechartfail = tostring(errC) end
             end
         end
+        -- (the card as it will be, its skills too: AR.MERGE_SEE)
+        if AR.MERGE_SEE then
+            local okE, errE = pcall(AR.MergeSeeMake, k, box)
+            if not okE then
+                k.see = nil
+                if MinimalUIDB then MinimalUIDB.arenamergeseefail = tostring(errE) end
+            end
+        end
         -- (which two are given up, where there are more: AR.MERGE_WHICH)
         if AR.MERGE_WHICH then
             local okW, errW = pcall(AR.MergeWhichMake, k, box)
@@ -24247,6 +24262,133 @@ function AR.MergeGo()
 end
 -- The box shown for `card` and the abilities to choose among; false where
 -- it can't be.
+-- THE CARD AS IT WILL BE, ITS SKILLS AND SLOTS TOO (0.1.1263; AR.MERGE_SEE).
+-- The player, told that for each ability the kept card takes the highest
+-- skill of the three: "reword it to: "All trained skills". it might also
+-- be helpful to have a complete preview of the new card including skills,
+-- available slots, etc, and also a note saying any equipped non-innate
+-- skills will be returned to inventory". The box had the card as it will
+-- be (tier, level, stats) and the chart of what changes; NOW also:
+--   SKILLS, under the abilities to choose among: every ability the card
+--     will be trained in, as its page lists them (AR.SkillList of the
+--     copy, into which AR.MergeFacts now folds the other two's skill as
+--     the merge will): emblem, name, a pip a rank, the line to the next
+--     rank; bright for what it will use (its own, what is slotted on it),
+--     dim for what it is only trained in. Two to a line, `most` at most;
+--     the heading says how many of how many where there are more. None
+--     trained: no section.
+--   ABILITY SLOTS in the chart always (until now only when the tier
+--     changed their number).
+--   A LINE under KEEP and LOSE, always: what is slotted on the two lost
+--     cards returns to the inventory (takeOut does that; the kept card's
+--     own stays on it). The KEEP column's "What the other two wear" goes
+--     for it.
+-- The section stands BELOW everything that is clicked, so a change of the
+-- three moves no row or ability (AR.MERGE_HOLD). Layout and the line's
+-- words: Claude's. (Thought about and not built: the card's own page,
+-- beside the box, showing the card as it will be. Every control of that
+-- page acts on the open card, so a page showing another would have to
+-- have each of them switched off.)
+AR.MERGE_SEE = { cap = 16, row = 20, gap = 4, cols = 2, colGap = 10, most = 8, icon = 12, font = 10, pip = 5, step = 7, bar = 2, note = 8 }
+function AR.MergeSeeMake(k, box)
+    local E, Q = AR.MERGE_SEE, AR.MERGE_ASK
+    local see = { rows = {} }
+    see.cap = text(box, 9, false, T.textDim)
+    see.colW = floor((Q.w - Q.pad * 2 - (E.cols - 1) * E.colGap) / E.cols)
+    for i = 1, E.most do
+        local r = CreateFrame("Frame", nil, box)
+        r:SetSize(see.colW, E.row)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(E.icon, E.icon)
+        r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -1)
+        r.name = text(r, E.font, true)
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+        r.name:SetWidth(see.colW - E.icon - 5 - AR.ABIL_TOP * E.step - 4)
+        r.name:SetJustifyH("LEFT")
+        r.name:SetWordWrap(false)
+        r.pips = {}
+        for j = 1, AR.ABIL_TOP do
+            local d = r:CreateTexture(nil, "ARTWORK")
+            d:SetTexture(MEDIA .. "circle.tga")
+            d:SetSize(E.pip, E.pip)
+            d:SetPoint("RIGHT", r, "TOPRIGHT", -(AR.ABIL_TOP - j) * E.step, -(1 + E.icon / 2))
+            r.pips[j] = d
+        end
+        r.track = r:CreateTexture(nil, "BORDER")
+        r.track:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+        r.track:SetSize(see.colW, E.bar)
+        r.track:SetColorTexture(1, 1, 1, 0.08)
+        r.fill = r:CreateTexture(nil, "ARTWORK")
+        r.fill:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+        r.fill:SetSize(1, E.bar)
+        r.fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+        r:Hide()
+        see.rows[i] = r
+    end
+    see.note = text(box, 9, false, T.textDim)
+    see.note:SetWidth(Q.w - Q.pad * 2)
+    see.note:SetJustifyH("LEFT")
+    see.note:SetText("What is slotted on the two lost cards returns to the inventory.")
+    see.cap:Hide()
+    see.note:Hide()
+    k.see = see
+end
+-- The skills of the card as it will be, from `top` down; returns the room
+-- they take (none where it is trained in nothing, or without the switch).
+function AR.MergeSeeFill(k, F, top)
+    local E, Q, see = AR.MERGE_SEE, AR.MERGE_ASK, k.see
+    if not see then return 0 end
+    local list = {}
+    if E and Q and type(F) == "table" and type(F.card) == "table" then
+        local f = AR.OfCard(F.card, AR.scale or 1)
+        if f then list = AR.SkillList(F.card, f) end
+    end
+    local n = E and min(#list, E.most) or 0
+    see.cap:SetShown(n > 0)
+    if n > 0 then
+        see.cap:SetText(#list > n and ("Skills (" .. n .. " of " .. #list .. ")") or "Skills")
+        see.cap:ClearAllPoints()
+        see.cap:SetPoint("TOP", k.box, "TOP", 0, -top)
+    end
+    for i, r in ipairs(see.rows) do
+        local e = list[i]
+        r.d = e and e.d or nil
+        r:SetShown(e ~= nil)
+        if e then
+            local mk = AR.MARK[e.d]
+            r.icon:SetShown(mk ~= nil)
+            if mk then
+                r.icon:SetTexture(AR.Art() .. mk[1] .. ".tga")
+                r.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], e.worn and 1 or 0.5)
+            end
+            r.name:SetText(e.word)
+            local c = e.worn and T.text or T.textDim
+            r.name:SetTextColor(c[1], c[2], c[3])
+            for j, d in ipairs(r.pips) do
+                if j <= e.lv then d:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], e.worn and 1 or 0.6) else d:SetVertexColor(1, 1, 1, 0.12) end
+            end
+            r.fill:SetShown(e.share > 0)
+            r.fill:SetWidth(max(1, see.colW * e.share))
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad + ((i - 1) % E.cols) * (see.colW + E.colGap), -(top + E.cap + floor((i - 1) / E.cols) * (E.row + E.gap)))
+        end
+    end
+    if n == 0 then return 0 end
+    local lines = floor((n + E.cols - 1) / E.cols)
+    return E.cap + lines * (E.row + E.gap) - E.gap + Q.gap
+end
+-- The line under KEEP and LOSE, from `top` down; returns the room it takes.
+function AR.MergeSeeNote(k, top)
+    local E, Q, see = AR.MERGE_SEE, AR.MERGE_ASK, k.see
+    if not see then return 0 end
+    see.note:SetShown(E ~= nil)
+    if not E then return 0 end
+    see.note:ClearAllPoints()
+    see.note:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -(top + E.note))
+    local t = see.note.GetStringHeight and see.note:GetStringHeight() or nil
+    if not (plain(t) and t > 0) then t = Q.line end
+    return E.note + t
+end
 -- THE BOX STAYS WHERE IT IS WHILE IT IS UP (0.1.1262). The player, with
 -- two pictures of the box of 0.1.1261: "the window shifts on some
 -- selections, i think it resizes to fit content ... because it grows to
@@ -24337,8 +24479,11 @@ function AR.MergeAsk(card, gifts)
             end
             if n >= 2 then top = top + AC_H end
             if n >= 2 then top = top + Q.gap end
+            if k.see then top = top + AR.MergeSeeFill(k, F, top) end
             if C then
-                AR.MergeBoxHold(k, Q.w, top + AR.MergeSidesFill(k, F, top) + Q.gap + Q.foot, opening)
+                top = top + AR.MergeSidesFill(k, F, top)
+                if k.see then top = top + AR.MergeSeeNote(k, top) end
+                AR.MergeBoxHold(k, Q.w, top + Q.gap + Q.foot, opening)
                 return
             end
             k.note:ClearAllPoints()

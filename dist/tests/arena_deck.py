@@ -417,6 +417,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_TWICE = AR.MERGE_TWICE; AR.MERGE_TWICE = nil')
     # (and the merge box stands by its middle and is sized anew at every fill: holding its top and its height while it is up, since 0.1.1262, is section 179's)
     r.execute('MERGE_HOLD = AR.MERGE_HOLD; AR.MERGE_HOLD = nil')
+    # (and the merge box says nothing of the new card's skills, names its slots only when their number changes and counts what the other two wear among what is kept: the skills, the slots and the line, since 0.1.1263, are section 180's)
+    r.execute('MERGE_SEE = AR.MERGE_SEE; AR.MERGE_SEE = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -16198,7 +16200,7 @@ code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--')
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
 check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
-check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier; a box says first what changes, what is kept and what is lost, and the button flashes while the open card can be merged. Where they were born with different abilities, you pick in that box the one it keeps, and the card's stats follow it. The box lists every card of that creature and tier: mark the one to keep and the two to lose. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
+check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier; a box says first what changes, what is kept and what is lost, and the button flashes while the open card can be merged. Where they were born with different abilities, you pick in that box the one it keeps, and the card's stats follow it. The box lists every card of that creature and tier: mark the one to keep and the two to lose. Skill in every ability carries over at its highest, and what the two lost cards had slotted returns to the inventory. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear slots, over the deck, empties every card's slots (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
@@ -17221,7 +17223,7 @@ rowA[8] = R0[1].word == "Maximum level" and rowOf(R0, "Level") == nil and rowOf(
 -- b. KEEP and LOSE
 c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); c2.lv = 6; c2.arm = { k = "x" }
 F = AR.MergeFacts(a, c1, "bolt"); K, L = AR.MergeSides(F); KS = table.concat(K, "|")
-sideB = { K[1] == W.bolt.word, has(KS, "+" .. F.xp .. " xp from the other two") and F.xp > 0, has(KS, "Highest skill of the three"), has(KS, "What the other two wear") and F.arms == 1, has(KS, F.pool .. " stat points, for any card") and F.pool == 5,
+sideB = { K[1] == W.bolt.word, has(KS, "+" .. F.xp .. " xp from the other two") and F.xp > 0, has(KS, "All trained skills"), has(KS, "What the other two wear") and F.arms == 1, has(KS, F.pool .. " stat points, for any card") and F.pool == 5,
     #L == 3 and L[1] == "The other two cards" and L[2] == W.maul.word and L[3] == W.mend.word }
 c4, c5, c6 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); K0, L0 = AR.MergeSides(AR.MergeFacts(a, c4)); KS = table.concat(K0, "|")
 sideB[7] = #L0 == 1 and not has(KS, " xp") and not has(KS, "wear") and not has(KS, "stat point") and #K0 == 1
@@ -17781,7 +17783,7 @@ check('177e KEEP on another row ("i should also be able to adjust the "Keep" car
       all(v is True for v in all177('keepE', 9)), all177('keepE', 9))
 check('177f the abilities to keep one of are those of the three; one picked stays picked across another card kept while it is among them, and falls back to the kept card\'s when it is not', all(v is True for v in all177('giftF', 4)), all177('giftF', 4))
 check('177g three of a kind: the list all the same, another may be kept, nothing to change of the two to lose; more cards than the list holds: nine rows, the kept one among them; a row to lose is spared for the FIRST spare one', all(v is True for v in all177('fewG', 6)), all177('fewG', 6))
-check('177i the guide says it', "The box lists every card of that creature and tier: mark the one to keep and the two to lose." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
+check('177i the guide says it', "The box lists every card of that creature and tier: mark the one to keep and the two to lose. Skill in every ability carries over at its highest, and what the two lost cards had slotted returns to the inventory." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 check('177h the show\'s small cards are the kept one and the two chosen', all(v is True for v in all177('showH', 1)), all177('showH', 1))
 
 # 178. THE BOX'S MERGE ASKS TWICE (0.1.1258). The player: "add another confirmation please on the final merge button".
@@ -17895,6 +17897,100 @@ check('179a the switch (AR.MERGE_HOLD), put away for the older checks: without i
 check('179b THE BOX STAYS ("the window shifts on some selections ... it shifts the buttons out of my mouse target zone"): it hangs by its top, where the top of a box in the middle stood at the fill that opened it; more room is added below; less room needed leaves it as tall; the rows stay; another card kept or an ability picked is no new opening',
       all(v is True for v in all179('holdB', 7)), all179('holdB', 7))
 check('179c closed and opened again it is measured anew; switched off it is back by its middle', all(v is True for v in all179('anewC', 3)), all179('anewC', 3))
+
+# 180. THE CARD AS IT WILL BE, ITS SKILLS AND SLOTS TOO (0.1.1263). The player: "reword it to: "All trained skills". it might also be helpful to have a complete preview of the new card including skills, available slots, etc, and also a
+# note saying any equipped non-innate skills will be returned to inventory".
+du = fresh()
+ce180, cx180 = du.eval, du.execute
+def all180(name, n):
+    return [ce180('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx180('OFF180 = AR.MERGE_SEE == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_PICK = MERGE_PICK; AR.MERGE_WHICH = MERGE_WHICH; AR.XP_ROW = XP_ROW; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
+cx180('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx180(r"""
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.lv = x[3] or false, x[4] or 1
+        out[i] = c
+    end
+    return unpack(out)
+end
+function near(x, y) return type(x) == "number" and type(y) == "number" and math.abs(x - y) < 0.001 end
+function has(t, w) for _, v in ipairs(t) do if v == w then return true end end return false end
+function rowNamed(rows, w) for _, r in ipairs(rows) do if r.word == w then return r end end end
+AR.Sound = function() end
+Q, C, W = MERGE_ASK, MERGE_CHART, MERGE_WHICH
+-- (three of a kind, each trained in something; the second has an ability slotted)
+function three(q)
+    local x, y, z = deck({ 10, q or 2, "maul", 1 }, { 10, q or 2, "maul", 1 }, { 10, q or 2, "maul", 2 })
+    x.al = { bolt = { lv = 2, xp = 3 } }
+    y.al = { bolt = { lv = 3, xp = 0 }, mend = { lv = 1, xp = 2 } }
+    z.al = { maul = { lv = 2, xp = 0 } }
+    y.ab = { { d = "mend", u = 9001, lv = 1, xp = 0 } }
+    S.state = "ready"; S.mergeLose = nil; pin(x); AR:Refresh()
+    return x, y, z
+end
+-- a. the switch off: the facts' copy is trained as the card is now, no section, the slots named only when they change, what the other two wear among what is kept
+c1, c2, c3 = three(2); F = AR.MergeFacts(a, c1); KS = AR.MergeSides(F); R = AR.MergeRows(F)
+PG.merge.onClick(); B0 = win.mbox; noSee = B0.see == nil; B0.back.onClick()
+c2.ab = nil; bare = not has((AR.MergeSides(AR.MergeFacts(a, c1))), "What the other two wear")
+c1b, c2b, c3b = three(1); Fb = AR.MergeFacts(a, c1b); Rb = rowNamed(AR.MergeRows(Fb), "Ability slots")
+knob = { OFF180 and type(MERGE_SEE) == "table" and MERGE_SEE.most == 8, noSee and AR.AbilLv(F.card.al.bolt) == 2 and F.card.al.mend == nil, has(KS, "All trained skills") and has(KS, "What the other two wear") and F.abils == 1 and bare,
+    F.slots == F.slots0 and rowNamed(R, "Ability slots") == nil and Fb.slots0 == 2 and Fb.slots == 3 and Rb ~= nil and Rb.a == 2 and Rb.b == 3 }
+AR.MERGE_SEE = MERGE_SEE; E = MERGE_SEE; win.mbox = nil
+-- b. on: the copy is trained as the merge will leave it, and asking changes no card; the words; the slots always
+c1, c2, c3 = three(2); F = AR.MergeFacts(a, c1); KS = AR.MergeSides(F); R = AR.MergeRows(F); sl = rowNamed(R, "Ability slots")
+c1b, c2b, c3b = three(1); Fb = AR.MergeFacts(a, c1b); Rb = rowNamed(AR.MergeRows(Fb), "Ability slots")
+factB = { AR.AbilLv(F.card.al.bolt) == 3 and F.card.al.bolt.xp == 0 and AR.AbilLv(F.card.al.mend) == 1 and F.card.al.mend.xp == 2 and AR.AbilLv(F.card.al.maul) == 2,
+    AR.AbilLv(c1.al.bolt) == 2 and c1.al.bolt.xp == 3 and c1.al.mend == nil and c1.al.maul == nil and AR.AbilLv(c2.al.bolt) == 3 and c3.al.bolt == nil and #a.deck == 3,
+    has(KS, "All trained skills") and not has(KS, "What the other two wear") and not has(KS, "Highest skill of the three") and F.abils == 1,
+    sl ~= nil and sl.a == nil and sl.b == 3 and sl.tone == nil and Rb ~= nil and Rb.a == 2 and Rb.b == 3 and Rb.tone == "up" }
+-- c. the box: SKILLS under what is clicked: the card's own first and bright, then what it is only trained in, dim, by rank; a pip a rank, the line to the next rank; two to a line
+c1, c2, c3 = three(2); PG.merge.onClick(); B = win.mbox; see = B.see; box = B.box
+F = AR.MergeFacts(a, c1); list = AR.SkillList(F.card, AR.OfCard(F.card, AR.scale or 1))
+r1, r2, r3, r4 = see.rows[1], see.rows[2], see.rows[3], see.rows[4]
+lastRow = nil; for _, r in ipairs(B.which.rows) do if r.shown then lastRow = r end end
+capTop = lastRow.point[5] - W.row - Q.gap
+room = E.cap + 2 * (E.row + E.gap) - E.gap + Q.gap
+T_ = ns.Theme
+seeC = { B.shown == true and see ~= nil and #list == 3 and list[1].d == "maul" and list[2].d == "bolt" and list[3].d == "mend" and B.cap.shown == false,
+    see.cap.shown == true and see.cap.text == "Skills" and see.cap.point[1] == "TOP" and see.cap.point[2] == box and see.cap.point[5] == capTop,
+    r1.shown and r2.shown and r3.shown and r4.shown == false and r1.d == "maul" and r2.d == "bolt" and r3.d == "mend" and r1.name.text == AR.ABIL.maul.word and r2.name.text == AR.ABIL.bolt.word,
+    r1.point[1] == "TOPLEFT" and r1.point[2] == box and r1.point[4] == Q.pad and r1.point[5] == capTop - E.cap and r2.point[4] == Q.pad + see.colW + E.colGap and r2.point[5] == r1.point[5] and r3.point[4] == Q.pad and r3.point[5] == r1.point[5] - (E.row + E.gap),
+    see.colW == math.floor((Q.w - Q.pad * 2 - E.colGap) / 2) and r1.w == see.colW and r1.h == E.row and #see.rows == E.most and #r1.pips == AR.ABIL_TOP,
+    r1.name.color[1] == T_.text[1] and r2.name.color[1] == T_.textDim[1] and r1.pips[2].vcolor[4] == 1 and near(r1.pips[3].vcolor[4], 0.12) and near(r2.pips[3].vcolor[4], 0.6) and r2.pips[3].vcolor[1] > r2.pips[3].vcolor[3] and near(r2.pips[4].vcolor[4], 0.12) and near(r3.pips[1].vcolor[4], 0.6) and near(r3.pips[2].vcolor[4], 0.12),
+    list[3].share > 0 and list[3].share < 1 and r3.fill.shown == true and near(r3.fill.w, math.max(1, see.colW * list[3].share)) and r2.fill.shown == (list[2].share > 0) and r1.icon.shown == (AR.MARK.maul ~= nil),
+    B.chart.rule.point[5] == capTop - room }
+-- (the line under KEEP and LOSE, always; KEEP's words)
+seeC[9] = see.note.shown == true and see.note.text == "What is slotted on the two lost cards returns to the inventory." and see.note.point[1] == "TOPLEFT" and see.note.point[4] == Q.pad and near(see.note.point[5], -(box.h - Q.gap - Q.foot - Q.line)) and see.note.w == Q.w - Q.pad * 2
+seeC[10] = B.chart.keep.text:find("All trained skills", 1, true) ~= nil and B.chart.keep.text:find("wear", 1, true) == nil
+-- (the switch off at a fill: nothing of it shows and it takes no room; KEEP, the longer list here, then has the line of what the other two wear: a line more)
+hOn = box.h; AR.MERGE_SEE = nil; AR.MergeAsk(c1, AR.MergeGifts(c1, (AR.MergeSet(a, c1)))); hOff = box.h
+seeC[11] = see.cap.shown == false and see.note.shown == false and r1.shown == false and r3.shown == false and near(hOn - hOff, room + E.note + Q.line - Q.line) and B.chart.rule.point[5] == capTop
+AR.MERGE_SEE = E; AR.MergeAsk(c1, AR.MergeGifts(c1, (AR.MergeSet(a, c1)))); seeC[12] = box.h == hOn and r3.shown == true
+-- d. the merge itself leaves the card trained as shown and what was slotted in the inventory
+B.go.onClick()
+doneD = { #a.deck == 1 and AR.AbilLv(c1.al.bolt) == 3 and AR.AbilLv(c1.al.mend) == 1 and c1.al.mend.xp == 2 and AR.AbilLv(c1.al.maul) == 2, #a.abils == 1 and a.abils[1].u == 9001 }
+-- e. trained in nothing: no section, the line all the same; trained in more than the list holds: the first eight, and the heading counts
+x1, x2, x3 = deck({ 10, 2, false, 1 }, { 10, 2, false, 1 }, { 10, 2, false, 2 }); S.state = "ready"; pin(x1); AR:Refresh(); PG.merge.onClick()
+F = AR.MergeFacts(a, x1); n0 = #AR.SkillList(F.card, AR.OfCard(F.card, AR.scale or 1))
+lastRow = nil; for _, r in ipairs(B.which.rows) do if r.shown then lastRow = r end end
+noneE = { n0 == 0 and see.cap.shown == false and r1.shown == false and see.note.shown == true and B.chart.rule.point[5] == lastRow.point[5] - W.row - Q.gap }
+B.back.onClick(); x2.al = {}; cnt = 0
+for d in pairs(AR.ABIL) do if cnt < 10 then cnt = cnt + 1; x2.al[d] = { lv = 2, xp = 0 } end end
+PG.merge.onClick(); shown = 0; for _, r in ipairs(see.rows) do if r.shown then shown = shown + 1 end end
+noneE[2] = cnt == 10 and shown == E.most and see.cap.text == "Skills (8 of 10)" and B.chart.rule.point[5] == see.cap.point[5] - (E.cap + 4 * (E.row + E.gap) - E.gap + Q.gap); B.back.onClick()
+""")
+check('180a the switch (AR.MERGE_SEE), put away for the older checks: without it the copy is trained as the card is now, the box has no skills, the slots are named only when their number changes, and what the other two wear is among what is kept', all(v is True for v in all180('knob', 4)), all180('knob', 4))
+check('180b THE CARD AS IT WILL BE: the copy is trained in every ability at the highest of the three and asking changes no card; KEEP says "All trained skills" ("reword it to: "All trained skills""); the ability slots are in the chart always, with an arrow only where their number changes', all(v is True for v in all180('factB', 4)), all180('factB', 4))
+check('180c THE BOX ("a complete preview of the new card including skills, available slots ... a note saying any equipped non-innate skills will be returned to inventory"): SKILLS under what is clicked, the card\'s own first and bright, the rest dim by rank, a pip a rank and the line to the next; the line under KEEP and LOSE; switched off it takes no room',
+      all(v is True for v in all180('seeC', 12)), all180('seeC', 12))
+check('180d the merge leaves the card trained as shown, and what was slotted on a lost card is in the inventory', all(v is True for v in all180('doneD', 2)), all180('doneD', 2))
+check('180e trained in nothing: no section, the line all the same; trained in more than the list holds: the first eight and a heading that counts', all(v is True for v in all180('noneE', 2)), all180('noneE', 2))
+check('180f the guide says it', "Skill in every ability carries over at its highest, and what the two lost cards had slotted returns to the inventory." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
