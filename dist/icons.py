@@ -572,6 +572,11 @@ def icons():
     stone = [(4.6, 15.0), (14.4, 7.4), (18.6, 12.0), (8.8, 19.6)]
     I['supply_whetstone'] = (Icon().poly(stone).line(stone, w=1.6, close=True)
                              .line([(18.0, 3.8), (18.0, 7.4)], w=1.5).line([(16.2, 5.6), (19.8, 5.6)], w=1.5))
+    # A rest on a Curios expedition's map: a campfire, a flame over two
+    # crossed logs.
+    fire = [(12, 3.6), (14.8, 6.8), (16.0, 9.9), (14.9, 12.4), (12, 13.7), (9.1, 12.4), (8.0, 9.9), (9.6, 7.6), (10.9, 8.9)]
+    I['path_rest'] = (Icon().poly(fire).line(fire, w=1.6, close=True)
+                      .line([(5.6, 19.6), (18.4, 15.6)], w=2.3).line([(5.6, 15.6), (18.4, 19.6)], w=2.3))
     return I
 
 

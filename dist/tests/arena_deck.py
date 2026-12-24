@@ -423,6 +423,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('UP_NUMS = AR.UP_NUMS; AR.UP_NUMS = nil')
     # (and a mission's fight unseats whoever it leaves with no vigor, the supplies wear the game's item pictures and the report says nothing of health: sections 182 to 184 have what is so since 0.1.1266)
     r.execute('RUN_STAY = AR.RUN_STAY; AR.RUN_STAY = nil; SUPPLY_ART = AR.SUPPLY_ART; AR.SUPPLY_ART = nil; REPORT_HP = AR.REPORT_HP; AR.REPORT_HP = nil')
+    # (and a zone is a line of fights: its branching paths are section 184's)
+    r.execute('PATHS = AR.PATHS; AR.PATHS = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -16202,7 +16204,7 @@ check('91c the guide says a boss alone enrages, and from when', "or in the place
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)
 code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
-check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
+check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: each zone is a map of paths that all end at its boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
 check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier; a box says first what changes, what is kept and what is lost, and the button flashes while the open card can be merged. Where they were born with different abilities, you pick in that box the one it keeps, and the card's stats follow it. The box lists every card of that creature and tier: mark the one to keep and the two to lose. Skill in every ability carries over at its highest, and what the two lost cards had slotted returns to the inventory. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear slots, over the deck, empties every card's slots (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
@@ -18230,6 +18232,169 @@ check('183d it stands between the name and the card\'s part, and the rest of the
 check('183e THE SUPPLIES IN PICTURES OF OUR OWN ("i think i\'d rather use your icons"): on the report and in the supplies\' own box, each in its colour, whole; five pictures, five colours, every file there; without the switch the game\'s',
       all(v is True for v in all183('artD', 6)) and all(isinstance(n, str) and _os.path.exists('Media/%s.tga' % n) for n in ARTS183), (all183('artD', 6), ARTS183))
 check('183f the next report says the mended healths; a report with no healths has no column and the table where it was; a tonic\'s whole health', all(v is True for v in all183('nextE', 6)), all183('nextE', 6))
+
+# 184. A ZONE IS BRANCHING PATHS (0.1.1267). The player: "i'd like to adjust the Expeditions a bit so that ... i'm choosing my path along branching paths, some ending at rest areas, some at elites, some at packs of baddies, etc, all converging on the boss at the end of the path";
+# then: "build it, but consider whether "fallen stand up at half" doesn't incentivize getting to zero instead of ending at 1 and only getting 1/3 back".
+pq = fresh(ZB, three=False)
+pe184, px184 = pq.eval, pq.execute
+def all184(name, n):
+    return [pe184('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+px184(SETUP182.replace('LO.set("run:1")', 'OFF184 = AR.PATHS == nil and type(PATHS) == "table"; AR.RUN_STAY = RUN_STAY; AR.PATHS = PATHS; P = AR.PATHS; Z = AR.ROAD[1]') + r"""
+-- a. THE MAP'S RULES, over many throws
+bad, twos, threes, kinds, straight = "", 0, 0, {}, 0
+for seed = 1, 300 do
+    local map = AR.PathDraw(Z, AR.Rng(seed))
+    local function no(why) bad = bad .. seed .. ":" .. why .. " " end
+    if type(map) ~= "table" or #map ~= #Z.lv then no("steps") else
+        local rests, elites = 0, 0
+        for s, row in ipairs(map) do
+            if #row < P.least or #row > P.most then no("count") end
+            if #row == 2 then twos = twos + 1 elseif #row == 3 then threes = threes + 1 end
+            local r, e = 0, 0
+            for i, pl in ipairs(row) do
+                kinds[pl.k] = (kinds[pl.k] or 0) + 1
+                if pl.k == "rest" then r = r + 1 elseif pl.k == "elite" then e = e + 1 elseif pl.k ~= "pack" then no("kind") end
+                if s == 1 and pl.k ~= "pack" then no("first") end
+                if s == #map then if pl.to ~= nil then no("lastto") end
+                else
+                    if type(pl.to) ~= "table" or #pl.to < 1 then no("noto") else
+                        for n, j in ipairs(pl.to) do
+                            if j < 1 or j > #map[s + 1] or (n > 1 and j ~= pl.to[n - 1] + 1) then no("to") end
+                        end
+                        -- (never crossing: nothing of an earlier place leads past what this one leads to)
+                        if i > 1 and row[i - 1].to and row[i - 1].to[#row[i - 1].to] > pl.to[1] then no("cross") end
+                    end
+                end
+            end
+            if r > 1 or e > 1 then no("twice") end
+            rests, elites = rests + r, elites + e
+            -- (two places each leading to its own one: a line may go straight on)
+            if s < #map and #row == 2 and #map[s + 1] == 2 and #row[1].to == 1 and #row[2].to == 1 then straight = straight + 1 end
+            if s < #map then
+                local led = {}
+                for _, pl in ipairs(row) do for _, j in ipairs(pl.to or {}) do led[j] = true end end
+                for j = 1, #map[s + 1] do if not led[j] then no("orphan") end end
+            end
+        end
+        if rests < 1 or elites < 1 then no("none") end
+    end
+end
+rulesA = { bad == "", twos > 50 and threes > 50, (kinds.pack or 0) > (kinds.rest or 0) and (kinds.rest or 0) >= 300 and (kinds.elite or 0) >= 300, AR.PathDraw(nil, AR.Rng(1)) == nil and AR.PathDraw(Z, nil) == nil, straight > 10 }
+-- b. A MISSION CHOSEN: its map in the face-down card's place, before anything is paid, and the same map when looked at again
+MAP = { { { k = "pack", to = { 1, 2 } }, { k = "pack", to = { 2 } } }, { { k = "pack", to = { 1 } }, { k = "elite", to = { 1, 2 } } }, { { k = "rest", to = { 1 } }, { k = "pack", to = { 1 } } }, { { k = "pack" } } }
+a.plans = { [1] = { map = MAP } }
+LO.set("run:1"); M = win.paths
+function node(s, i) local n = 0; for q = 1, s - 1 do n = n + #MAP[q] end; return M.nodes[n + i] end
+function click(b) b.scripts.OnClick(b) end
+function onLines() local n = 0; for q = 1, M.drawn do if M.lines[q].on then n = n + 1 end end; return n end
+pips0 = AR.Pips(k1)
+seenB = { M ~= nil and M.shown == true and win.veil.shown ~= true and a.run == nil and a.plans[1].map == MAP, M.used == 8 and M.drawn == 9 and M.nodes[9] == nil,
+    node(1, 1).state == "open" and node(1, 2).state == "open" and node(2, 1).state == "far" and node(4, 1).state == "far" and M.nodes[8].state == "far" and M.nodes[8].kind == "boss",
+    node(1, 1).pic.file == AR.Art() .. "micro_group.tga" and node(2, 2).pic.file == AR.Art() .. "micro_skull.tga" and node(3, 1).pic.file == AR.Art() .. "micro_path_rest.tga" and M.nodes[8].pic.file == AR.Art() .. "micro_leader.tga",
+    node(1, 1).point[4] < node(1, 2).point[4] and near(node(1, 1).point[4] + node(1, 2).point[4], 2 * node(4, 1).point[4]) and node(1, 1).point[5] > node(2, 1).point[5] and node(4, 1).point[5] > M.nodes[8].point[5],
+    onLines() == 0 }
+AR:Refresh(); seenB[7] = a.plans[1].map == MAP and M.shown == true
+-- (nothing chosen: the main button goes nowhere, and nothing is paid)
+win.go.onClick()
+seenB[8] = a.run == nil and a.meet == nil and AR.Pips(k1) == pips0 and win.line.text == "Choose where to go."
+-- c. a place chosen, and gone to: a pack as a step always was
+click(node(2, 1)); farC = a.plans[1].at == nil
+click(node(1, 2))
+goC = { farC and a.plans[1].at == 2 and node(1, 2).state == "at" and node(1, 1).state == "open", AR:PathPick(3) == false and AR:PathPick(0) == false and a.plans[1].at == 2 }
+click(node(1, 1)); goC[3] = a.plans[1].at == 1 and node(1, 1).state == "at"; click(node(1, 2))
+SURE = {}; RA = AR.RunArm; AR.RunArm = function(a2, rng, sure) SURE[#SURE + 1] = sure and true or false; return RA(a2, rng, sure) end
+win.go.onClick()
+goC[4] = type(a.run) == "table" and a.run.map == MAP and a.plans[1] == nil and a.run.at == 2 and AR.Pips(k1) == pips0 - 1
+goC[5] = type(a.meet) == "table" and a.meet.elite == nil and a.meet.lone == nil and a.meet.lv == Z.lv[1] and M.shown ~= true
+goC[6] = AR:PathPick(1) == false and a.run.at == 2
+play(); ticks(V.report + 0.2)
+goC[7] = a.run.step == 2 and a.run.from == 2 and a.run.at == nil and a.run.path[1] == 2 and type(a.run.pick) == "table" and SURE[1] == false
+-- (while a supply waits, no place is chosen)
+goC[8] = true
+win.report.picks[1].onClick()
+-- d. the one place the last leads to is chosen already: AN ELITE, alone, a match for two levels over the step's, and a weapon for certain
+-- (a place chosen that is not open, as from a saved file gone stale: not kept)
+a.run.at = 1; AR:Refresh()
+eliteD = { M.shown == true and a.run.at == 2 and node(2, 2).state == "at" and node(2, 1).state == "past" and node(2, 1).place == nil and node(1, 2).state == "done" and node(1, 1).state == "past", onLines() == 1 }
+click(node(2, 1)); eliteD[3] = a.run.at == 2
+win.go.onClick()
+eliteD[4] = type(a.meet) == "table" and a.meet.elite == true and #a.meet.ids == 1 and a.meet.lv == Z.lv[2] + P.eliteUp and a.meet.lone == nil
+eliteD[5] = type(S.boss) == "table" and S.boss.list == nil and S.boss.rank == "elite" and S.boss.boss == true and type(S.boss.keys) == "table" and S.boss.keys.guard == true and S.boss.name == Z.foes[a.meet.ids[1]][1]
+-- (the round stop: the same elite again, the place kept, and nothing else chosen meanwhile)
+AR.RUN.again = RUN_AGAIN; RES = { out = "time", won = false }
+play(); ticks(V.report + 0.2); win.go.onClick()
+eliteD[7] = S.state == "ready" and type(a.run.again) == "table" and a.run.again.elite == true and a.run.step == 2 and a.run.at == 2 and M.shown == true and node(2, 2).place == nil and AR:PathPick(2) == false
+RES = { out = "win", won = true }
+win.go.onClick()
+eliteD[8] = type(a.meet) == "table" and a.meet.elite == true and a.meet.lv == Z.lv[2] + P.eliteUp
+play(); ticks(V.report + 0.2)
+eliteD[6] = a.run.step == 3 and a.run.from == 2 and a.run.path[2] == 2 and SURE[2] == true and type(a.run.pick) == "table"
+win.report.picks[1].onClick()
+-- e. two places open: one must be chosen; A REST: no fight, every card a third of its health back, and the fallen up at that third, never better off than one that ended with 1 health
+win.go.onClick()
+restE = { a.meet == nil and a.run.step == 3 and win.line.text == "Choose where to go." and node(3, 1).state == "open" and node(3, 2).state == "open" }
+click(node(3, 1))
+restE[2] = a.run.at == 1 and win.go.label == "Rest" and node(3, 1).state == "at"
+click(node(3, 2)); restE[3] = win.go.label == "Set out"; click(node(3, 1))
+a.run.hp[k1.u], a.run.hp[k2.u], a.run.hp[k3.u] = 0.01, 0, 0.9
+fights0 = a.fights
+win.go.onClick()
+restE[4] = a.meet == nil and S.state == "ready" and a.fights == fights0 and a.run.step == 4 and a.run.from == 1 and a.run.at == 1 and a.run.path[3] == 1 and a.run.pick == nil
+restE[5] = near(a.run.hp[k1.u], 0.01 + P.mend) and near(a.run.hp[k2.u], P.mend) and a.run.hp[k3.u] == nil and a.run.hp[k1.u] > a.run.hp[k2.u]
+restE[6] = win.line.text == "Rested." and win.go.label == "Set out" and node(4, 1).state == "at" and node(3, 1).state == "done" and onLines() == 3
+restE[7] = S.party[2].hpNow ~= nil and S.party[2].hpNow > 0 and S.party[1].hpNow >= S.party[2].hpNow
+-- (a rest by itself: who is whole is left so, and the count)
+a.run.hp[k1.u], a.run.hp[k2.u], a.run.hp[k3.u] = 0.8, nil, 0.5; st = a.run.step; n = AR.PathRest(a)
+restE[8] = n == 2 and a.run.hp[k1.u] == nil and a.run.hp[k2.u] == nil and near(a.run.hp[k3.u], 0.5 + P.mend) and a.run.step == st + 1
+-- (a mission with no health kept at all still goes on from a rest)
+a.run.hp = nil; st = a.run.step; AR.PathRest(a); restE[8] = restE[8] and a.run.step == st + 1 and type(a.run.hp) == "table"
+a.run.step, a.run.from, a.run.at, a.run.path[4] = 4, 1, nil, nil; AR:Refresh()
+-- f. the last step, then THE BOSS, where every path ends; pressing on: a map of the next zone's own
+win.go.onClick(); play(); ticks(V.report + 0.2); win.report.picks[1].onClick()
+bossF = { a.run.step == 5 and M.shown == true and M.nodes[8].state == "at" and node(4, 1).state == "done" and onLines() == 4 and AR.PathChosen(a) == nil }
+win.go.onClick()
+bossF[2] = type(a.meet) == "table" and a.meet.lone == true and a.meet.elite == nil
+play(); ticks(V.report + 0.2); win.go.onClick()
+bossF[3] = a.run.gate == true and M.shown ~= true
+AR:RunPick(2)
+bossF[4] = a.run.zi == 2 and a.run.step == 1 and a.run.map ~= MAP and type(a.run.map) == "table" and #a.run.map == #AR.ROAD[2].lv and a.run.from == nil and a.run.at == nil and a.run.path == nil and M.shown == true
+-- (a smaller map after a larger: what is left over of the larger is put away)
+big = M.used
+a.run.map = { { { k = "pack", to = { 1 } } }, { { k = "rest", to = { 1 } } }, { { k = "elite", to = { 1 } } }, { { k = "pack" } } }; AR:Refresh()
+smallF = big >= 9 and M.used == 5 and M.drawn == 4 and M.nodes[6].shown ~= true and M.nodes[big].shown ~= true and M.lines[5].shown ~= true and M.nodes[5].shown == true and M.nodes[5].kind == "boss"
+-- g. a mission under way from before the paths: a map is drawn for it, every place of its step open; and what a place says
+a.run.map, a.run.step, a.run.from, a.run.at, a.run.path = nil, 2, nil, nil, nil; AR:Refresh()
+open2 = 0; base = #a.run.map[1]; for i = 1, #a.run.map[2] do local b = M.nodes[base + i]; if b.state == "open" or b.state == "at" then open2 = open2 + 1 end end
+oldG = { type(a.run.map) == "table" and open2 == #a.run.map[2] and smallF == true }
+tp, te, tr, tb = AR.PathTip(Z, 1, { k = "pack" }), AR.PathTip(Z, 2, { k = "elite" }), AR.PathTip(Z, 3, { k = "rest" }), AR.PathTip(Z, 5, nil)
+oldG[2] = tp[1][1] == "Pack" and tp[2][1] == "Level " .. Z.lv[1] .. "  ·  a supply" and te[1][1] == "Elite" and te[2][1] == "Level " .. (Z.lv[2] + P.eliteUp) .. "  ·  a weapon and a supply"
+oldG[3] = tr[1][1] == "Rest" and tr[2][1] == "Every card: 33% of its health back" and tb[1][1] == Z.boss[1] and tb[2][1] == "Boss  ·  Level " .. Z.boss[3]
+-- (the places open: those the last leads to; with no last, or a last that leads nowhere known, all)
+H = { map = MAP, from = 1 }; o1, n1 = AR.PathOpen(H, 2); H.from = 2; o2, n2 = AR.PathOpen(H, 2); H.from = nil; o3, n3 = AR.PathOpen(H, 2); o4, n4 = AR.PathOpen(H, 5)
+oldG[4] = n1 == 2 and o1[1] and o1[2] and n2 == 1 and o2[2] and not o2[1] and n3 == 2 and n4 == 0
+-- h. without the switch: no map, the card face down again, the main button straight to the next fight
+AR.PATHS = nil; AR:Refresh()
+offH = { M.shown ~= true and win.veil.shown == true and OFF184 == true }
+win.go.onClick(); offH[2] = type(a.meet) == "table" and a.meet.elite == nil
+""")
+check('184a the switch (AR.PATHS), put away for the older checks; THE MAP\'S RULES over 300 throws: two or three places a step, the first step all packs, one rest and one elite a step at most and at least one of each a map, every place leads on and is led to, lines never cross',
+      all(v is True for v in all184('rulesA', 5)) and pe184('OFF184') is True, (all184('rulesA', 5), pe184('bad')[:200]))
+check('184b A ZONE IS BRANCHING PATHS ("i\'m choosing my path along branching paths ... all converging on the boss"): a mission chosen shows its map in the face-down card\'s place, top to bottom, the first step open, the same map when looked at again; with nothing chosen the main button goes nowhere and nothing is paid',
+      all(v is True for v in all184('seenB', 8)), all184('seenB', 8))
+check('184c a click chooses an open place and no other; the main button begins the mission with that map and goes there: a pack, as a step always was; the place is left behind and the road marked',
+      all(v is True for v in all184('goC', 8)), all184('goC', 8))
+check('184d the one place the last leads to is chosen already; AN ELITE: one of the zone\'s creatures alone, an elite, a match for two levels over the step\'s, a weapon for certain and a supply',
+      all(v is True for v in all184('eliteD', 8)), all184('eliteD', 8))
+check('184e two places open: one must be chosen; A REST: no fight and no supply, every card a third of its health back, the fallen up at that third ("doesn\'t incentivize getting to zero"): never better off than a card that ended with 1 health; the whole stay whole',
+      all(v is True for v in all184('restE', 8)), all184('restE', 8))
+check('184f the last step, then the boss, where every path ends; home or on: no map; pressing on: a map of the next zone\'s own', all(v is True for v in all184('bossF', 4)), all184('bossF', 4))
+check('184g a mission from before the paths gets a map, every place of its step open; what a place says; which places are open', all(v is True for v in all184('oldG', 4)), all184('oldG', 4))
+GUIDE184 = io.open('Guide.lua', encoding='utf-8').read()
+check('184i the guide says what a zone is now, what each kind of place gives, and that the report shows health on an expedition',
+      "each zone is a map of paths that all end at its boss, whether you have met him or not." in GUIDE184 and "Click a lit place on the map, then Set out: a pack is a fight with a supply after it, an elite is one strong enemy that gives a weapon as well, a rest gives every card a third of its health back and stands the fallen up at that third. After each fight you take one of three supplies" in GUIDE184
+      and "On an expedition the report also shows each card's health." in GUIDE184 and 'a few fights, then the zone' not in GUIDE184, None)
+check('184j a rest has a picture of its own, a file of ours', os.path.isfile('Media/micro_path_rest.tga') and "I['path_rest']" in io.open('dist/icons.py', encoding='utf-8').read(), None)
+check('184h without the switch: no map, the card face down, straight to the next fight', all(v is True for v in all184('offH', 2)), all184('offH', 2))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

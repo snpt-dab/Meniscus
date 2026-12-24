@@ -27048,6 +27048,16 @@ function AR.RunFoe(a, meet)
         local f = AR.RoadFoe(z.boss, -(meet.zi * 100), k)
         if not f then return nil end
         foe = AR.Boss(f)
+    elseif meet.elite then
+        -- (an elite of a zone's paths: one of its creatures, alone; AR.PATHS)
+        local e = z.foes[meet.ids[1] or 0]
+        local f = e and AR.RoadFoe(e, -(meet.zi * 100 + 50 + meet.ids[1]), k) or nil
+        if not f then return nil end
+        -- (an elite, as one met is: its word, and its guard)
+        f.rank = "elite"
+        if type(f.keys) ~= "table" then f.keys = {} end
+        f.keys.guard = true
+        foe = AR.Boss(f)
     else
         local members = {}
         for _, n in ipairs(meet.ids) do
@@ -27282,6 +27292,8 @@ function AR.RunOn(a)
     local run = AR.OnRun(a)
     if not run or not run.gate or not AR.ROAD[run.zi + 1] then return nil end
     run.zi, run.step, run.deep, run.gate = run.zi + 1, 1, (plain(run.deep) and run.deep or 0) + 1, nil
+    -- (the next zone has paths of its own: AR.PATHS)
+    run.map, run.from, run.at, run.path = nil, nil, nil, nil
     AR.RunToll(a)
     return run
 end
@@ -27317,7 +27329,7 @@ function AR.RunAfter(a, cards, party, result, rng)
     end
     if not result.won then
         if AR.RUN.again and result.out == "time" then
-            run.again = { run = true, z = meet.z, zi = meet.zi, ids = meet.ids, lv = meet.lv, lone = meet.lone }
+            run.again = { run = true, z = meet.z, zi = meet.zi, ids = meet.ids, lv = meet.lv, lone = meet.lone, elite = meet.elite }
             told.again = true
             return told
         end
@@ -27351,11 +27363,393 @@ function AR.RunAfter(a, cards, party, result, rng)
             told.over, told.n = "home", AR.RunEnd(a, "home")
         end
     else
+        -- (the place left behind, on a zone of branching paths: AR.PATHS)
+        if AR.PATHS then pcall(AR.PathOn, run) end
         run.step = (plain(run.step) and run.step or 1) + 1
-        told.arm = AR.RunArm(a, rng)
+        -- (an elite: a weapon for certain)
+        told.arm = AR.RunArm(a, rng, (AR.PATHS and meet.elite) and true or nil)
         run.pick = AR.RunDraw(rng)
     end
     return told
+end
+
+-- A ZONE IS BRANCHING PATHS (0.1.1267; `AR.PATHS = nil`: a line of fights,
+-- as before). The player: "i'd like to adjust the Expeditions a bit so that
+-- it's a ... kind of experience, where i'm choosing my path along branching
+-- paths, some ending at rest areas, some at elites, some at packs of
+-- baddies, etc, all converging on the boss at the end of the path". Put to
+-- them as below and answered: "build it, but consider whether "fallen stand
+-- up at half" doesn't incentivize getting to zero instead of ending at 1
+-- and only getting 1/3 back".
+--   THE MAP: a zone's steps before its boss are what they were (`lv`, one
+-- a level), but each step is `least` to `most` PLACES, and a place leads to
+-- one or more places of the next step (lines that never cross; every place
+-- is led to); the last step's all lead to the boss. Drawn by the dice for
+-- every mission and every zone pressed on to, and seen whole from before
+-- setting out (kept with the deck, `a.plans[zone]`, so that choosing the
+-- mission again shows the same map; then with the mission, `run.map`).
+--   A PLACE is a PACK (the fight a step always was, a supply after it), an
+-- ELITE (one of the zone's creatures alone, as an elite, a match for
+-- `eliteUp` levels over the step's: a weapon for certain, and a supply),
+-- or a REST (no fight: every card gets `mend` of its health back). The
+-- first step is all packs; a step has one rest and one elite at most; a
+-- map has at least one of each.
+--   A REST AND THE FALLEN: a card that lies out stands up with `mend` of
+-- its health, the SAME `mend` a hurt card is given on top of what it has:
+-- so a card that ended a fight with 1 health is never worse off than one
+-- that fell (the player's point; "at half", as first put, would have made
+-- falling the better end).
+--   THE BOARD: where the enemy's card lies face down, the map, from the
+-- top down to the boss. The places open now are lit; a click chooses one
+-- (the only one is chosen already), the main button goes there ("Rest" for
+-- a rest). The road taken stays marked.
+-- Claude's: every number, the three kinds' rules beyond the player's
+-- words, the look, top to bottom. A mission under way from before has a
+-- map drawn for it, every place of its step open.
+AR.PATHS = { least = 2, most = 3, elite = 0.2, rest = 0.2, eliteUp = 2, mend = 1 / 3,
+    node = 30, icon = 16, col = 66, pad = 26, line = 0.14, far = 0.38, past = 0.22 }
+AR.PATH_KIND = {
+    pack = { word = "Pack", icon = "micro_group", color = { 0.86, 0.86, 0.90 } },
+    elite = { word = "Elite", icon = "micro_skull", color = { 0.92, 0.38, 0.35 } },
+    rest = { word = "Rest", icon = "micro_path_rest", color = { 0.45, 0.85, 0.50 } },
+    boss = { word = "Boss", icon = "micro_leader", color = { 0.95, 0.76, 0.34 } },
+}
+-- A zone's map: { [step] = { { k = kind, to = { places of the next step } } } }.
+function AR.PathDraw(z, rng)
+    local P = AR.PATHS
+    if not P or type(z) ~= "table" or type(z.lv) ~= "table" or type(rng) ~= "function" then return nil end
+    local steps, map = #z.lv, {}
+    for s = 1, steps do
+        local n = max(1, min(P.most, P.least + floor(rng() * (P.most - P.least + 1))))
+        local row, elite, rest = {}, false, false
+        for i = 1, n do
+            local r, k = rng(), "pack"
+            if s > 1 then
+                if r < P.elite and not elite then k, elite = "elite", true
+                elseif r >= P.elite and r < P.elite + P.rest and not rest then k, rest = "rest", true end
+            end
+            row[i] = { k = k }
+        end
+        map[s] = row
+    end
+    -- (at least one rest and one elite, past the first step)
+    for _, want in ipairs({ "rest", "elite" }) do
+        local has, packs = false, {}
+        for s = 2, steps do
+            for i, p in ipairs(map[s]) do
+                if p.k == want then has = true end
+                if p.k == "pack" then packs[#packs + 1] = { s, i } end
+            end
+        end
+        if not has and #packs > 0 then
+            local at = packs[min(#packs, floor(rng() * #packs) + 1)]
+            map[at[1]][at[2]].k = want
+        end
+    end
+    -- (the lines: from the first of each step to the last, never crossing)
+    for s = 1, steps - 1 do
+        local m, n = #map[s], #map[s + 1]
+        local i, j = 1, 1
+        for _, p in ipairs(map[s]) do p.to = {} end
+        while true do
+            local to = map[s][i].to
+            to[#to + 1] = j
+            if i == m and j == n then break end
+            if i == m then j = j + 1
+            elseif j == n then i = i + 1
+            else
+                local r = rng()
+                if r < 0.5 then i, j = i + 1, j + 1
+                elseif r < 0.75 then i = i + 1
+                else j = j + 1 end
+            end
+        end
+    end
+    return map
+end
+-- What the paths are kept with: the mission under way, or (a mission
+-- chosen and not begun) the deck's own note of that zone. A map is drawn
+-- where there is none. Returns it, its zone, and the step it is at.
+function AR.PathOf(a)
+    if not AR.PATHS or type(a) ~= "table" then return nil end
+    local run = AR.OnRun(a)
+    local zi = run and run.zi or a.mission
+    local z = plain(zi) and AR.ROAD and AR.ROAD[zi] or nil
+    if not z then return nil end
+    local H
+    if run then
+        H = run
+    else
+        if type(a.plans) ~= "table" then a.plans = {} end
+        if type(a.plans[zi]) ~= "table" then a.plans[zi] = {} end
+        H = a.plans[zi]
+    end
+    if type(H.map) ~= "table" or #H.map ~= #z.lv then
+        H.map = AR.PathDraw(z, AR.Rng(AR.Seed()))
+        H.from, H.at, H.path = nil, nil, nil
+    end
+    if type(H.map) ~= "table" then return nil end
+    return H, z, (run and plain(run.step)) and run.step or 1
+end
+-- The places open now: { [place] = true }, and how many; nothing at the boss.
+function AR.PathOpen(H, step)
+    local row = type(H) == "table" and type(H.map) == "table" and H.map[step] or nil
+    if not row then return {}, 0 end
+    local open, n = {}, 0
+    local from = (step > 1 and plain(H.from)) and H.map[step - 1][H.from] or nil
+    if from and type(from.to) == "table" then
+        for _, j in ipairs(from.to) do
+            if row[j] and not open[j] then open[j], n = true, n + 1 end
+        end
+    end
+    if n == 0 then
+        for j = 1, #row do open[j] = true end
+        n = #row
+    end
+    return open, n
+end
+-- The place the main button goes to: the one chosen, or the only one
+-- open. Nothing and "choose" where one must be chosen first; nothing alone
+-- at the boss and where there are no paths.
+function AR.PathChosen(a)
+    local H, z, step = AR.PathOf(a)
+    if not H or step > #H.map then return nil end
+    local open, n = AR.PathOpen(H, step)
+    if not (plain(H.at) and open[H.at]) then
+        H.at = nil
+        if n == 1 then H.at = next(open) end
+    end
+    if not H.at then return nil, "choose" end
+    return H.map[step][H.at], nil, H.at
+end
+-- A place clicked.
+function AR:PathPick(i)
+    local a = AR.Bank()
+    local H, z, step = AR.PathOf(a)
+    local run = a and AR.OnRun(a) or nil
+    if not H or S.state ~= "ready" or type(a.meet) == "table" or step > #H.map or (run and (run.gate or run.pick or type(run.again) == "table")) or not (AR.PathOpen(H, step))[i] then
+        AR.Sound("no")
+        return false
+    end
+    H.at = i
+    self:Refresh()
+    AR.Sound("pick")
+    return true
+end
+-- A mission begun: the map it was shown with is its own.
+function AR.PathAdopt(a)
+    local run = AR.OnRun(a)
+    local plan = run and type(a.plans) == "table" and a.plans[run.zi] or nil
+    if type(plan) ~= "table" then return false end
+    run.map, run.at, run.from, run.path = plan.map, plan.at, nil, nil
+    a.plans[run.zi] = nil
+    return true
+end
+-- The place of this step left behind (the step itself is counted by the caller).
+function AR.PathOn(run)
+    if type(run) ~= "table" or type(run.map) ~= "table" then return end
+    local step = plain(run.step) and run.step or 1
+    if plain(run.at) then
+        if type(run.path) ~= "table" then run.path = {} end
+        run.path[step] = run.at
+    end
+    run.from, run.at = run.at, nil
+end
+-- A rest taken: how many cards it mended.
+function AR.PathRest(a)
+    local run, P = AR.OnRun(a), AR.PATHS
+    if not run or not P then return 0 end
+    if type(run.hp) ~= "table" then run.hp = {} end
+    local n = 0
+    for _, u in ipairs(a.party) do
+        local share = run.hp[u]
+        if plain(share) then
+            share = (share <= 0 and 0 or share) + P.mend
+            run.hp[u] = share < 1 and share or nil
+            n = n + 1
+        end
+    end
+    AR.PathOn(run)
+    run.step = (plain(run.step) and run.step or 1) + 1
+    pcall(AR.DataNote, "run rest", { zi = run.zi, step = run.step, mended = n })
+    return n
+end
+-- An elite of this step: one of the zone's creatures near its level, alone.
+function AR.PathElite(a, rng)
+    local run, P = AR.OnRun(a), AR.PATHS
+    local z = run and AR.ROAD[run.zi or 0]
+    local step = run and plain(run.step) and run.step or 1
+    if not z or not P or not z.lv[step] then return nil end
+    local L, best, nearest = z.lv[step] + P.eliteUp, nil, {}
+    for n, e in ipairs(z.foes) do
+        local d = abs(e[3] - L)
+        if not best or d < best then best, nearest = d, { n }
+        elseif d == best then nearest[#nearest + 1] = n end
+    end
+    if #nearest == 0 then return nil end
+    return { run = true, z = z.zone, zi = run.zi, ids = { nearest[min(#nearest, floor(rng() * #nearest) + 1)] }, lv = L, elite = true }
+end
+-- What a place says under the pointer.
+function AR.PathTip(z, step, place)
+    local dim = T.textDim
+    if not place then
+        return { { z.boss[1], 1, 1, 1 }, { "Boss  ·  Level " .. z.boss[3], dim[1], dim[2], dim[3] } }
+    end
+    local K, P = AR.PATH_KIND[place.k] or AR.PATH_KIND.pack, AR.PATHS
+    if place.k == "rest" then return { { K.word, 1, 1, 1 }, { "Every card: " .. floor(P.mend * 100 + 0.5) .. "% of its health back", dim[1], dim[2], dim[3] } } end
+    if place.k == "elite" then return { { K.word, 1, 1, 1 }, { "Level " .. (z.lv[step] + P.eliteUp) .. "  ·  a weapon and a supply", dim[1], dim[2], dim[3] } } end
+    return { { K.word, 1, 1, 1 }, { "Level " .. z.lv[step] .. "  ·  a supply", dim[1], dim[2], dim[3] } }
+end
+-- The map's frame, in the place of the enemy's card face down.
+function AR.PathMake()
+    if not win then return nil end
+    if win.paths then return win.paths end
+    local P = AR.PATHS
+    local m = CreateFrame("Frame", nil, win)
+    m:SetSize(BW, BH)
+    m:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -(AR.Layout.midY - BH / 2))
+    m:SetFrameLevel(win:GetFrameLevel() + 6)
+    ns.RoundedRect(m, -8, 0, AR.Dz("round", 12), 0.15, 0.15, 0.17, 1)
+    ns.RoundedRect(m, -7, 1, 11, 0.042, 0.042, 0.05, 1)
+    m.nodes, m.lines = {}, {}
+    m:Hide()
+    win.paths = m
+    return m
+end
+function AR.PathNode(m, n)
+    local P = AR.PATHS
+    local b = m.nodes[n]
+    if b then return b end
+    b = CreateFrame("Button", nil, m)
+    b:SetSize(P.node, P.node)
+    b:SetFrameLevel(m:GetFrameLevel() + 3)
+    b.ring = b:CreateTexture(nil, "BACKGROUND")
+    b.ring:SetAllPoints(b)
+    b.ring:SetTexture(MEDIA .. "circle.tga")
+    b.disc = b:CreateTexture(nil, "BORDER")
+    b.disc:SetPoint("TOPLEFT", b, "TOPLEFT", 1.5, -1.5)
+    b.disc:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1.5, 1.5)
+    b.disc:SetTexture(MEDIA .. "circle.tga")
+    b.pic = b:CreateTexture(nil, "ARTWORK")
+    b.pic:SetSize(P.icon, P.icon)
+    b.pic:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b:SetScript("OnClick", function(self)
+        if self.place then AR:PathPick(self.place) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        self.over = true
+        AR.PathPaint(self)
+        if self.tip then AR.ShowTip(self, self.tip) end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.over = false
+        AR.PathPaint(self)
+        GameTooltip:Hide()
+    end)
+    m.nodes[n] = b
+    return b
+end
+-- A place's look: `state` "open" (may be chosen), "at" (chosen), "done"
+-- (the road taken), "far" (ahead), "past" (not taken).
+function AR.PathPaint(b)
+    local P, K = AR.PATHS, AR.PATH_KIND[b.kind or "pack"] or AR.PATH_KIND.pack
+    local c, st = K.color, b.state
+    local lit = (st == "open" or st == "at") and 1 or (st == "done" and 0.7 or (st == "far" and P.far or P.past))
+    local ring = st == "at" and GOLD or ((st == "open" and b.over) and T.text or (st == "open" and { 0.55, 0.55, 0.6 } or (st == "done" and GOLD or { 0.3, 0.3, 0.33 })))
+    b.ring:SetVertexColor(ring[1], ring[2], ring[3], (st == "at" or st == "open") and 1 or (st == "done" and 0.6 or 0.5))
+    local g = st == "at" and 0.2 or ((st == "open" and b.over) and 0.17 or 0.085)
+    b.disc:SetVertexColor(g, g, g * 1.08, 1)
+    b.pic:SetVertexColor(c[1], c[2], c[3], lit)
+end
+-- The map as the mission stands. True where it is shown.
+function AR.PathShow()
+    local a = AR.Bank()
+    local m = win and win.paths
+    local run = a and AR.OnRun(a) or nil
+    local ready = S.state == "ready" and a and type(a.meet) ~= "table" and not (run and run.gate)
+    local H, z, step
+    if AR.PATHS and ready and S.land ~= nil then H, z, step = AR.PathOf(a) end
+    if not H then
+        if m then m:Hide() end
+        return false
+    end
+    m = AR.PathMake()
+    local P, steps = AR.PATHS, #H.map
+    local chosen, _, at = AR.PathChosen(a)
+    local open = AR.PathOpen(H, step)
+    local busy = run and (run.pick or type(run.again) == "table") and true or false
+    local gapY = (BH - 2 * P.pad - P.node) / steps
+    local function spot(s, i, n) return BW / 2 + (i - (n + 1) / 2) * P.col, -(P.pad + P.node / 2 + (s - 1) * gapY) end
+    local used, lines = 0, 0
+    local function line(x1, y1, x2, y2, on)
+        lines = lines + 1
+        local l = m.lines[lines]
+        if not l then
+            l = m:CreateLine(nil, "ARTWORK")
+            l:SetThickness(1.5)
+            m.lines[lines] = l
+        end
+        l:SetStartPoint("TOPLEFT", m, x1, y1)
+        l:SetEndPoint("TOPLEFT", m, x2, y2)
+        if on then l:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.55) else l:SetColorTexture(1, 1, 1, P.line) end
+        l.on = on and true or false
+        l:Show()
+    end
+    local path = type(H.path) == "table" and H.path or {}
+    for s = 1, steps do
+        local row = H.map[s]
+        for i, place in ipairs(row) do
+            local x, y = spot(s, i, #row)
+            -- (its lines on: to the next step's places, or to the boss)
+            local mine = (s < step and path[s] == i) or (s == step and at == i)
+            if s < steps then
+                for _, j in ipairs(type(place.to) == "table" and place.to or {}) do
+                    local x2, y2 = spot(s + 1, j, #H.map[s + 1])
+                    line(x, y, x2, y2, s < step and path[s] == i and (path[s + 1] == j or (s + 1 == step and at == j)))
+                end
+            else
+                local x2, y2 = spot(steps + 1, 1, 1)
+                line(x, y, x2, y2, mine and step > steps)
+            end
+            used = used + 1
+            local b = AR.PathNode(m, used)
+            b.place, b.kind = (s == step and open[i] and not busy) and i or nil, place.k
+            b.state = (s < step and (path[s] == i and "done" or "past")) or (s == step and ((at == i and "at") or (open[i] and "open") or "past")) or "far"
+            b.tip = AR.PathTip(z, s, place)
+            b.pic:SetTexture(AR.Art() .. (AR.PATH_KIND[place.k] or AR.PATH_KIND.pack).icon .. ".tga")
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", m, "TOPLEFT", x, y)
+            AR.PathPaint(b)
+            b:Show()
+        end
+    end
+    -- (the boss, at the foot)
+    used = used + 1
+    local b = AR.PathNode(m, used)
+    local bx, by = spot(steps + 1, 1, 1)
+    b.place, b.kind, b.state, b.tip = nil, "boss", step > steps and "at" or "far", AR.PathTip(z, steps + 1, nil)
+    b.pic:SetTexture(AR.Art() .. AR.PATH_KIND.boss.icon .. ".tga")
+    b:ClearAllPoints()
+    b:SetPoint("CENTER", m, "TOPLEFT", bx, by)
+    AR.PathPaint(b)
+    b:Show()
+    for n = used + 1, #m.nodes do m.nodes[n]:Hide() end
+    for n = lines + 1, #m.lines do m.lines[n]:Hide() end
+    m.used, m.drawn = used, lines
+    m:Show()
+    return true, chosen
+end
+-- At every redraw: the map in the face-down card's place, and the main
+-- button's word for a rest.
+function AR.PathSync()
+    if not win then return end
+    local shown, chosen = AR.PathShow()
+    if not shown then return end
+    if win.veil then win.veil:Hide() end
+    if type(chosen) == "table" and chosen.k == "rest" and not S.setArmed then
+        win.go:SetLabel("Rest")
+        win.go:Repaint()
+    end
 end
 
 -- THE MISSION ON THE TABLE. It is chosen in the zone's menu ("Mission:
@@ -27415,12 +27809,41 @@ function AR:RunGo()
         return false
     end
     S.setArmed = nil
-    if not run then run = AR.RunStart(a, a.mission) end
+    -- (a zone of branching paths: the place chosen, before anything is paid; AR.PATHS)
+    local place
+    if AR.PATHS and not (run and (run.gate or run.pick or type(run.again) == "table")) then
+        local okP, got, why = pcall(AR.PathChosen, a)
+        if not okP then
+            if MinimalUIDB then MinimalUIDB.arenapathfail = tostring(got) end
+        elseif why == "choose" then
+            win.line:SetText("Choose where to go.")
+            win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+            AR.Sound("no")
+            return false
+        else
+            place = got
+        end
+    end
+    if not run then
+        run = AR.RunStart(a, a.mission)
+        if run and AR.PATHS then pcall(AR.PathAdopt, a) end
+    end
     if not run or run.gate or run.pick then
         AR.Sound("no")
         return false
     end
-    local meet = AR.RunMeet(a, AR.Rng(AR.Seed()))
+    -- (a rest: no fight)
+    if place and place.k == "rest" then
+        local okR, n = pcall(AR.PathRest, a)
+        self:Refresh()
+        AR.Sound(okR and "mend" or "no")
+        if okR then
+            win.line:SetText("Rested.")
+            win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+        end
+        return okR
+    end
+    local meet = (place and place.k == "elite") and AR.PathElite(a, AR.Rng(AR.Seed())) or AR.RunMeet(a, AR.Rng(AR.Seed()))
     if not meet or not AR.RunFoe(a, meet) then
         AR.Sound("no")
         return false
@@ -27634,6 +28057,11 @@ function AR.RunSync()
     win.quit:SetShown(ready and run ~= nil)
     if S.quitArmed and not (ready and run) then AR.RunQuitArm(nil) end
     AR.RunBox(ready and run and ((run.gate and "gate") or (run.pick and "pick")) or nil)
+    -- (the zone's paths, where the enemy is not known yet: AR.PATHS)
+    do
+        local okP, errP = pcall(AR.PathSync)
+        if not okP and MinimalUIDB then MinimalUIDB.arenapathfail = tostring(errP) end
+    end
     -- (the wounds, on the cards)
     if ready and run then
         for i, f in ipairs(S.party or {}) do
