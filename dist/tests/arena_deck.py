@@ -17096,7 +17096,7 @@ M.onClick(); B.go.onClick(); boxC[11] = #a.deck == 1 and inDeck(c1) and (AR.Tier
 -- d. three abilities: the three are there, the card's own picked and lit, the others dim; a click picks and merges nothing; Merge keeps the picked one
 c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" })
 pin(c1); AR:Refresh(); M.onClick()
-pickD = { B.shown == true and shownOf(B) == 3 and B.pick == "maul" and B.cards[1].keep == "maul", B.cards[1].alpha == 1 and B.cards[2].alpha == MERGE_ASK.dim and B.cards[3].alpha == MERGE_ASK.dim, has(B.note.text, "Keeps " .. W.maul.word), B.box.h > h0 and B.cap.shown == true and B.cap.text == "Keep which ability card?" }
+pickD = { B.shown == true and shownOf(B) == 3 and B.pick == "maul" and B.cards[1].keep == "maul", B.cards[1].alpha == 1 and B.cards[2].alpha == MERGE_ASK.dim and B.cards[3].alpha == MERGE_ASK.dim, has(B.note.text, "Keeps " .. W.maul.word), B.box.h > h0 and B.cap.shown == true and B.cap.text == "Keep which innate ability card?" }
 pk, p3 = B.cards[2].keep, B.cards[3].keep; B.cards[2].scripts.OnClick(B.cards[2])
 pickD[5] = B.shown == true and #a.deck == 3 and pk ~= "maul" and p3 ~= "maul" and pk ~= p3 and B.pick == pk and B.cards[2].alpha == 1 and B.cards[1].alpha == MERGE_ASK.dim and has(B.note.text, "Keeps " .. W[pk].word .. ". Lost: " .. W.maul.word .. ", " .. W[p3].word .. ".") and c1.gift == "maul"
 B.go.onClick(); pickD[6] = #a.deck == 1 and inDeck(c1) and c1.gift == pk and (AR.TierOf(c1)) == 2 and B.shown ~= true
