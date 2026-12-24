@@ -1574,7 +1574,7 @@ local function oneOf(list, rng) return list[min(#list, floor(rng() * #list) + 1)
 -- wild = a leader from outside the party's levels, stray = which of `ids`
 -- is no creature of the zone }.
 -- `pool`: every creature of the book (strays come out of it).
-function AR.Meet(zone, lvl, rng, pool, want)
+function AR.Meet(zone, lvl, rng, pool, want, size)
     if type(zone) ~= "table" or #zone.list == 0 then return nil end
     local M = AR.MEET
     local L = AR.MeetLevel(zone, lvl, want)
@@ -1587,7 +1587,12 @@ function AR.Meet(zone, lvl, rng, pool, want)
         if f.lvl >= L - AR.PACK_NEAR and f.lvl <= L + M.near then lone[#lone + 1] = f end
     end
     if #zone.plain == 0 and #lone == 0 then lone = nearest(zone.ranked, L) end
-    local function places() return AR.PackSize(rng) end
+    -- (`size`: a group of that many places and no throw for it: the level
+    -- menu's colours, AR.ODDS.big)
+    local function places()
+        if plain(size) and size >= AR.PACK_MIN and size <= AR.PACK_MAX then return floor(size) end
+        return AR.PackSize(rng)
+    end
     if #lone > 0 and (#zone.plain == 0 or rng() < M.lone) then
         local head = oneOf(lone, rng)
         meet.ids[1] = head.id
@@ -2523,7 +2528,54 @@ end
 -- front adds is that it did not land on a weaker card, which cannot be
 -- measured: half is Claude's judgment, and the one made-up number here).
 --   `dice`: the middle of a hit's throw, for an attack that missed.
-AR.CREDIT = { taken = 0.5, dice = 0.775, weak = 0.3 }
+-- AN ABILITY BROUGHT BACK SOONER (0.1.1270; `AR.CREDIT.cool = nil`: none
+-- of it). Read 2026-12-24 for the player ("can you review the data and
+-- determine if we can rebalance contribution"): the shares follow what
+-- each card adds to the party's wins closely, and two things earned
+-- nothing at all, a cooldown shortened for another card (Rally, Quicken)
+-- and a card raised from the fallen; without its Rally a party won 70
+-- fights in 100 for 78. The player: "let's add some Rally-style
+-- contribution consideration." So the turns another card takes off an
+-- ability's cooldown are remembered until that ability is next used
+-- (`early` on the one who holds it), and of what that use then deals or
+-- heals, turns saved over the ability's cooldown, times `cool`, is the
+-- shortener's and not the user's (all shorteners together never more than
+-- `cool` of it). `cool` is a half because the turn would not have been
+-- empty: the card would have attacked (Claude's judgment, as `taken` is).
+-- Only the hits and the healing of the use itself: what it leaves on
+-- someone (a Burn, a Might) stays the user's. Said on the events' `cr`
+-- under the shortener's own number; nothing is thrown for.
+AR.CREDIT = { taken = 0.5, dice = 0.775, weak = 0.3, cool = 0.5 }
+-- (the shares of a use of an ability whose cooldown is `cd`, for those who
+-- took `turns` off it, { [who] = turns }; never the user `a`'s own)
+function AR.SoonerOf(turns, cd, a)
+    local C = AR.CREDIT
+    if not C or not plain(C.cool) or C.cool <= 0 or type(turns) ~= "table" or not plain(cd) or cd <= 0 then return nil end
+    local out, sum = nil, 0
+    for who, t in pairs(turns) do
+        if who ~= a and plain(who) and plain(t) and t > 0 then
+            out = out or {}
+            out[who], sum = t / cd, sum + t / cd
+        end
+    end
+    if not out then return nil end
+    local k = C.cool * (sum > 1 and 1 / sum or 1)
+    for who, v in pairs(out) do out[who] = v * k end
+    return out
+end
+-- (their part of `amount`, a hit's or a healing's, after what `cr` already
+-- gives to others; added to `cr`, which is handed back)
+function AR.SoonerCredit(sooner, amount, cr)
+    if type(sooner) ~= "table" or not plain(amount) or amount <= 0 then return cr end
+    local left = amount
+    for _, v in pairs(type(cr) == "table" and cr or {}) do left = left - v end
+    if left <= 0 then return cr end
+    local add = {}
+    for who, f in pairs(sooner) do add[who] = left * f end
+    cr = type(cr) == "table" and cr or {}
+    for who, v in pairs(add) do cr[who] = (cr[who] or 0) + v end
+    return cr
+end
 -- (the hurts left on `s`, by the round, that a cleansing takes off: no more
 -- than the health it has)
 function AR.DotsLeft(s)
@@ -5311,6 +5363,8 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             e.up = (net > 1 + AR.KIND_VS.even and 1) or (net < 1 - AR.KIND_VS.even and -1) or 0
         end
         if ev and AR.CREDIT then e.cr = AR.HitCredit(st, n, a, t, spell and true or false, dmg, full, hb, gc) end
+        -- (an ability brought back sooner by another: AR.CREDIT.cool)
+        if ev and AR.CREDIT and doing and st.sooner and a <= n and t > n then e.cr = AR.SoonerCredit(st.sooner, dmg, e.cr) end
         say(e)
         local dead = him.hp <= 0
         if dead then drop(t) end
@@ -5571,6 +5625,12 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         local to = ab.to or "foe"
         doing = d
         st.sch = ab.school
+        -- (brought back sooner by another: their shares of this use)
+        st.sooner = nil
+        if me.early and me.early[d] then
+            st.sooner = (ev and a <= n) and AR.SoonerOf(me.early[d], ab.cd, a) or nil
+            me.early[d] = nil
+        end
         if ab.cost then
             local pay = min(me.hp - 1, max(1, floor(me.max * ab.cost)))
             if pay > 0 then
@@ -5657,7 +5717,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                 if ab.heal and s.hp < s.max then
                     local heal = min(s.max - s.hp, max(1, floor((ab.sta and me.max or (A.heal or floor(s.max * AR.MEND))) * ab.heal * pw * (ab.sta and 1 or (arm[a] and arm[a].spell or 1)) * (1 + AR.PassOf(st, a, "heal")) + 0.5)))
                     s.hp = s.hp + heal
-                    say({ k = "mend", a = a, t = t, heal = heal, hp = s.hp })
+                    say({ k = "mend", a = a, t = t, heal = heal, hp = s.hp, cr = (ev and AR.CREDIT and st.sooner and a <= n) and AR.SoonerCredit(st.sooner, heal) or nil })
                 end
                 if ab.cleanse and (afflicted(t) > 0 or s.stunned == true) then
                     -- (what was still to come of its hurts: the report's)
@@ -5674,6 +5734,12 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                     for k, v in pairs(s.cd) do
                         if not (t == a and k == d) then
                             if v > 0 then cut = true end
+                            -- (the turns taken off another's, for the report: AR.CREDIT.cool)
+                            if v > 0 and t ~= a and ev and a <= n and t <= n and AR.CREDIT and AR.CREDIT.cool then
+                                s.early = s.early or {}
+                                s.early[k] = s.early[k] or {}
+                                s.early[k][a] = (s.early[k][a] or 0) + min(v, ab.cool)
+                            end
                             s.cd[k] = max(0, v - ab.cool)
                         end
                         left[k] = s.cd[k]
@@ -5698,6 +5764,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         end
         doing = nil
         st.sch = nil
+        st.sooner = nil
     end
     while standing > 0 and alive > 0 and round < AR.ROUNDS do
         round = round + 1
@@ -17209,7 +17276,23 @@ end
 -- from the party's level upward until `stop` levels running were never
 -- won (the rest red), downward until `stop` were always won (the rest
 -- grey), `most` levels at most. AR.ODDS = nil is the word "party" again.
-AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9, even = true, list = true,
+-- BY THE LARGER GROUPS (0.1.1270; `AR.ODDS.big = nil`: three meetings as
+-- Set out draws them, as before). The player: "i'm really questioning the
+-- "level" coloring; i'm getting my butt kicked a lot on yellow and
+-- sometimes green color levels." READ in the fight record (80 fights): a
+-- fight's own forecast is right (38 of 38 won at 97 in 100 or more, none
+-- of 25 under 40), and REPLAYED with the saved party, 40 meetings a
+-- level: two levels up, three enemies are beaten 100 times in 100, four
+-- 98 to 100, five 68 to 96, six 4 to 33; three levels up 100, 89 to 93,
+-- 31 to 43 and 0 to 4. A level's average is mostly sure wins with a share
+-- of sure losses in it, and the colour said the average. Asked "Should a
+-- level's colour go by its biggest groups instead of the average?": "Yes,
+-- big groups". So the meetings a level is judged by are of the sizes in
+-- `big`, one each: two of five places and one of six, as often as Set out
+-- draws the one beside the other (AR.PACK_ODDS, 2 to 1); who is in them,
+-- and whether one of rank leads, is thrown for as ever. As many fights as
+-- before. Green then means: won nearly always whatever turns up.
+AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9, even = true, list = true, big = { 5, 5, 6 },
     steps = { { 0.10, "impossible", { 1, 0.1, 0.1 } }, { 0.40, "verydifficult", { 1, 0.5, 0.25 } }, { 0.80, "difficult", { 1, 0.82, 0 } }, { 0.97, "standard", { 0.25, 0.75, 0.25 } } },
     last = { "trivial", { 0.5, 0.5, 0.5 } } }
 -- The colour for a share `p` of fights won, and the game's name for it.
@@ -17233,8 +17316,9 @@ function AR.OddsAt(z, party, L)
     local O = AR.ODDS
     if not O or type(z) ~= "table" or type(party) ~= "table" or #party == 0 or not plain(L) then return nil end
     local rng, won, n = AR.Rng(977 + L * 131), 0, 0
-    for k = 1, O.meets do
-        local meet = AR.Meet(z, L, rng, AR.ladder, L)
+    local big = (type(O.big) == "table" and #O.big > 0) and O.big or nil
+    for k = 1, big and #big or O.meets do
+        local meet = AR.Meet(z, L, rng, AR.ladder, L, big and big[k] or nil)
         local foe = meet and AR.MeetFoe(meet, z, AR.byId) or nil
         if foe then
             local f = AR.Forecast(party, foe, 31 + L * 17 + k, O.sims)
@@ -25820,7 +25904,17 @@ function AR.ReportOf(res, party, with)
             add(e.a, "taken", e.dmg)
             real(e.a, e.dmg, e.hp)
         elseif k == "mend" then
-            add(e.a, "healed", e.heal)
+            -- (a healing brought back sooner by another: its part is theirs, AR.CREDIT.cool)
+            local mine = plain(e.heal) and e.heal or 0
+            if C and type(e.cr) == "table" then
+                for who, v in pairs(e.cr) do
+                    if plain(who) and who ~= e.a and rows[who] and plain(v) and v > 0 then
+                        mine = mine - v
+                        add(who, "healed", v)
+                    end
+                end
+            end
+            add(e.a, "healed", mine)
             real(e.t, 0, e.hp)
         elseif k == "regen" then
             add((plain(e.src) and e.src) or (by[e.t or 0] and by[e.t].regen) or e.t, "healed", e.heal)

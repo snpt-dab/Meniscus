@@ -429,6 +429,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('UP_ALL = AR.UP_ALL; AR.UP_ALL = nil')
     # (and someone talked to is one try a day: an hour, since 0.1.1269, is section 186's)
     r.execute('TALK_EVERY = AR.TALK_EVERY; AR.TALK_EVERY = nil')
+    # (and a level's colour goes by three meetings as Set out draws them, and a cooldown shortened for another earns nothing: the larger groups and the shortener's part, since 0.1.1270, are sections 188 and 189)
+    r.execute('ODDS_BIG = ODDS.big; ODDS.big = nil; CREDIT_COOL = CREDIT.cool; CREDIT.cool = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -16196,7 +16198,7 @@ check('161q the guide says where the menu is and what a page\'s buttons show',
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
-check('100g the guide says what a level\'s colour means', "a boss stands alone. A level's line in that menu is red, orange, yellow, green or grey by how many fights there your party would win, from next to none to nearly all." in GUIDE60)
+check('100g the guide says what a level\'s colour means (by its larger groups since 0.1.1270: section 188)', "a boss stands alone. A level's line in that menu is red, orange, yellow, green or grey by how many fights against its larger groups, five or six enemies, your party would win, from next to none to nearly all." in GUIDE60)
 check('98e the guide says where the supplies are chosen', "Continue or a click beside it closes it. After an expedition's fight won the report offers its three supplies in place of Continue." in GUIDE60)
 check('97g the guide says both: a use worth the turns the ability takes to come back, and the report at the end of a fight',
       ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
@@ -18491,6 +18493,148 @@ AR.DataFight = keepF; sayB[9] = fight() == "0.1.test: kept"
 """)
 check('187a WHAT BECAME OF A FIGHT\'S NOTE: every fight says in the saved file how far its note got: not this machine, kept, nothing kept, or the fault in words, before the fight or in the note; the fight is settled whatever it says',
       all(ds.eval('sayB[%d]' % i) is True for i in range(1, 10)), [ds.eval('sayB[%d]' % i) for i in range(1, 10)] + [ds.eval('MinimalUIDB.arenadatasay')])
+
+# 188. A LEVEL'S COLOUR GOES BY ITS LARGER GROUPS (0.1.1270). The player: "i'm getting my butt kicked a lot on yellow and sometimes green color levels"; asked "Should a level's colour go by its biggest groups instead of the average?": "Yes, big groups".
+ob = fresh(ZB, three=False, dice=True)
+ob.execute(r"""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = { k1.u, k2.u }; k1.lv, k2.lv = 5, 5; S.state = "ready"; AR:Refresh()
+AR.ODDS = ODDS; O = AR.ODDS; AR.FOE = FOE; AR.PACK_ROW = PACK_ROW; AR:Refresh(); Z = S.land
+OFF188 = O.big == nil and type(ODDS_BIG) == "table" and table.concat(ODDS_BIG, ",") == "5,5,6" and O.meets == 3
+function placesOf(foe) local p = 0; for _, f in ipairs(AR.FoesOf(foe)) do p = p + AR.PlacesOf(f) end; return p end
+MEET0, FORE0 = AR.Meet, AR.Forecast
+ASKED, SEEN, SIMS = {}, {}, {}
+AR.Meet = function(zone, lvl, rng, pool, want, size) ASKED[#ASKED + 1] = size or 0; return MEET0(zone, lvl, rng, pool, want, size) end
+-- (a party that beats every group of under five places and none of five or six)
+AR.Forecast = function(party, foe, seed, sims) local p = placesOf(foe); SEEN[#SEEN + 1] = p; SIMS[#SIMS + 1] = sims; return { win = p >= 5 and 0 or 1, fall = {} } end
+function shares() local t, any = {}, 0; for L = Z.lo, Z.hi do local p = AR.OddsAt(Z, S.party, L); t[#t + 1] = p; any = any + (p or 0) end; return t, any end
+-- (as before: three meetings as Set out draws them)
+ASKED, SEEN = {}, {}; t0, any0 = shares(); n0 = #SEEN
+small0 = 0; for _, p in ipairs(SEEN) do if p < 5 then small0 = small0 + 1 end end
+wasA = { any0 > 0, small0 > 0, table.concat(ASKED, ","):find("[1-9]") == nil, n0 == 3 * #t0 }
+-- (now: two of five places and one of six, each level)
+O.big = ODDS_BIG
+ASKED, SEEN, SIMS = {}, {}, {}; t1, any1 = shares()
+okAsk, okSeen, okSims = true, true, true
+for i = 1, #ASKED do if ASKED[i] ~= ({ 5, 5, 6 })[(i - 1) % 3 + 1] then okAsk = false end end
+for i = 1, #SEEN do if SEEN[i] ~= ASKED[i] then okSeen = false end; if SIMS[i] ~= O.sims then okSims = false end end
+nowB = { any1 == 0 and #t1 == #t0, okAsk and #ASKED == 3 * #t1, okSeen and #SEEN == #ASKED, okSims and #SEEN == n0 }
+t2, any2 = shares(); same = true; for i = 1, #t1 do if t1[i] ~= t2[i] then same = false end end
+nowB[5] = same
+-- (a list of another length is as many meetings; an empty one is the old way)
+O.big = { 6 }; ASKED = {}; AR.OddsAt(Z, S.party, 3); nowB[6] = table.concat(ASKED, ",") == "6"
+O.big = {}; ASKED = {}; AR.OddsAt(Z, S.party, 3); nowB[7] = table.concat(ASKED, ",") == "0,0,0"
+O.big = ODDS_BIG
+AR.Meet, AR.Forecast = MEET0, FORE0
+-- (the meeting itself: a size asked for is that many places, whoever leads; one that is no size is thrown for)
+function sized(size, N) local ok, lo, hi = true, 99, 0
+    for seed = 1, N do local m = AR.Meet(Z, 4, AR.Rng(seed * 31), AR.ladder, 4, size); local foe = m and AR.MeetFoe(m, Z, AR.byId)
+        if foe and not m.lone then local p = placesOf(foe); lo, hi = math.min(lo, p), math.max(hi, p); if plain(size) and p ~= size then ok = false end end end
+    return ok, lo, hi end
+function plain(v) return type(v) == "number" end
+meetC = { sized(3, 60), sized(4, 60), sized(5, 60), sized(6, 60) }
+_, lo7, hi7 = sized(7, 200); _, lo2, hi2 = sized(2, 200); _, loN, hiN = sized(nil, 200); _, loS, hiS = sized("six", 200)
+meetC[5] = lo7 == 3 and hi7 == 6 and lo2 == 3 and hi2 == 6 and loN == 3 and hiN == 6 and loS == 3 and hiS == 6
+-- (and with the real fights: the larger groups are never the easier reading, level by level, over the zone)
+function real(big) O.big = big; local s = 0; for L = Z.lo, Z.hi do s = s + (AR.OddsAt(Z, S.party, L) or 0) end; return s end
+k1.lv, k2.lv = 4, 4; k1.q, k2.q = 3, 3; AR:Refresh()
+avg, bigS = real(nil), real(ODDS_BIG); O.big = ODDS_BIG
+""")
+check('188a the switch (AR.ODDS.big, two of five places and one of six), put away for the older checks; without it a level is judged by three meetings as Set out draws them, small groups among them',
+      ob.eval('OFF188') is True and all(ob.eval('wasA[%d]' % i) is True for i in range(1, 5)), [ob.eval('wasA[%d]' % i) for i in range(1, 5)])
+check('188b A LEVEL\'S COLOUR GOES BY ITS LARGER GROUPS ("Yes, big groups"): each level is judged by two groups of five places and one of six, as many fights as before and the same every time; a party that beats only the small groups is shown beating none',
+      all(ob.eval('nowB[%d]' % i) is True for i in range(1, 8)), [ob.eval('nowB[%d]' % i) for i in range(1, 8)])
+check('188c a meeting of a size asked for has that many places, whoever leads it; what is no size (too many, too few, none, a word) is thrown for as ever',
+      all(ob.eval('meetC[%d]' % i) is True for i in range(1, 6)), [ob.eval('meetC[%d]' % i) for i in range(1, 6)] + [ob.eval('lo7'), ob.eval('hi7')])
+check('188d with the real fights the larger groups are not the easier reading of a zone', ob.eval('bigS <= avg') is True and ob.eval('avg > 0') is True, (ob.eval('avg'), ob.eval('bigS')))
+check('188e the guide says it', "a boss stands alone. A level's line in that menu is red, orange, yellow, green or grey by how many fights against its larger groups, five or six enemies, your party would win, from next to none to nearly all." in io.open('Guide.lua', encoding='utf-8').read(), None)
+
+# 189. AN ABILITY BROUGHT BACK SOONER COUNTS FOR THE ONE WHO SHORTENED ITS COOLDOWN (0.1.1270). The player: "let's add some Rally-style contribution consideration."
+cc = fresh(ZB, three=False)
+cc.execute(r"""
+AR.CREDIT = CREDIT
+OFF189 = CREDIT.cool == nil and CREDIT_COOL == 0.5
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.01 end
+function keysOf(t) local o = {}; for k in pairs(t or {}) do o[#o + 1] = tostring(k) end; table.sort(o); return table.concat(o, ",") end
+function mkF(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function crd(name, ds, hp, atk, row, agi) local keys = {}; for _, x in ipairs(ds) do keys[AR.ABIL[x] and AR.ABIL[x].key or x] = true end; local f = mkF(name, hp or 1000, atk or 100, row or "front", agi or 20, keys); f.rules = AR.DefaultRules(f); return f end
+function foe(atk, hp) return AR.Boss(mkF("E", hp or 9000, atk or 1, "front", 30, {})) end
+function fight(P, atk, seed, hp) AR.ROUNDS = 12; local res = AR.Battle(P, foe(atk, hp), AR.Rng(seed or 5), true); return res, AR.ReportOf(res, P, {}) end
+function sig(res) local t = {}; for _, e in ipairs(res.events) do t[#t + 1] = tostring(e.k) .. tostring(e.a) .. tostring(e.t) .. tostring(e.dmg or e.heal or "") end; return table.concat(t, " ") end
+-- (what the fight says of an ability's hits and heals: for each, whether a cooldown of that ability was shortened by `by` since its last use, and the part said to be theirs)
+function read(res, user, d, by, kind)
+    local owed, out = 0, {}
+    for _, e in ipairs(res.events) do
+        if e.k == "cool" and e.a == by and e.t == user then owed = owed + 1 end
+        local mine = (kind == "mend" and e.k == "mend" and e.a == user) or (kind ~= "mend" and (e.k == "hit" or e.k == "spell") and e.a == user and e.d == d)
+        if mine then out[#out + 1] = { owed = owed, amt = e.dmg or e.heal, cr = type(e.cr) == "table" and e.cr[by] or nil, keys = keysOf(e.cr) }; owed = 0 end
+    end
+    return out
+end
+function party() return { crd("Hitter", { "maul" }, 1000, 100, "front", 30), crd("Caller", { "rally" }, 1000, 10, "front", 20), crd("Third", {}, 1000, 10, "back", 10) } end
+-- a. as before: nothing for the shortener
+P = party(); res0, rep0 = fight(P, 1, 2); sig0 = sig(res0); m0 = read(res0, 1, "maul", 2)
+anyCool0, anyCr0 = false, false
+for _, x in ipairs(m0) do if x.owed > 0 then anyCool0 = true end; if x.cr then anyCr0 = true end end
+wasA = { #m0 >= 2 and anyCool0 and not anyCr0, AR.SoonerOf({ [2] = 1 }, 3, 1) == nil }
+-- b. the shares of a use
+CREDIT.cool = CREDIT_COOL
+s1 = AR.SoonerOf({ [2] = 1 }, 3, 1); s2 = AR.SoonerOf({ [2] = 2, [3] = 2 }, 3, 1); s3 = AR.SoonerOf({ [2] = 1, [1] = 2 }, 4, 1)
+soonB = { keysOf(s1) == "2" and near(s1[2], 1 / 6), keysOf(s2) == "2,3" and near(s2[2], 0.25) and near(s2[3], 0.25), keysOf(s3) == "2" and near(s3[2], 0.125),
+  AR.SoonerOf({ [1] = 2 }, 3, 1) == nil and AR.SoonerOf({}, 3, 1) == nil and AR.SoonerOf(nil, 3, 1) == nil and AR.SoonerOf({ [2] = 1 }, nil, 1) == nil and AR.SoonerOf({ [2] = 1 }, 0, 1) == nil and AR.SoonerOf({ [2] = 0 }, 3, 1) == nil }
+c1 = AR.SoonerCredit(s1, 120); c2 = AR.SoonerCredit(s1, 120, { might = 30 }); keep = { might = 30 }
+soonB[5] = keysOf(c1) == "2" and near(c1[2], 20)
+soonB[6] = keysOf(c2) == "2,might" and near(c2[2], 15) and c2.might == 30
+soonB[7] = AR.SoonerCredit(s1, 0, keep) == keep and AR.SoonerCredit(nil, 120, keep) == keep and AR.SoonerCredit(s1, 30, keep) == keep and keysOf(keep) == "might" and AR.SoonerCredit(s1, 0) == nil
+c3 = AR.SoonerCredit({ [2] = 0.25 }, 100, { [2] = 20 }); soonB[8] = keysOf(c3) == "2" and near(c3[2], 40)
+-- c. the fight: it goes exactly as it did; a Maul brought back a turn sooner by a Rally says a sixth of its hit is the caller's, a Maul that was not says nothing, a plain attack never does
+P = party(); res1, rep1 = fight(P, 1, 2); m1 = read(res1, 1, "maul", 2)
+okOwed, okFree, some, free = true, true, 0, 0
+for i, x in ipairs(m1) do
+    if x.owed == 0 and i > 1 and some > 0 then free = free + 1 end
+    if x.owed > 0 then some = some + 1; if not near(x.cr, x.amt * x.owed / AR.ABIL.maul.cd * 0.5) or x.keys ~= "2" then okOwed = false end
+    elseif x.cr ~= nil then okFree = false end
+end
+plainCr = false; for _, e in ipairs(res1.events) do if e.k == "hit" and e.d == nil and type(e.cr) == "table" then for k in pairs(e.cr) do if type(k) == "number" then plainCr = true end end end end
+fightC = { sig(res1) == sig0 and res1.out == res0.out, some >= 1 and okOwed, okFree and free >= 1, not plainCr, AR.ABIL.maul.cd == 3 and AR.ABIL.rally.cool == 1 }
+-- d. the report: what the caller is said to have dealt is taken off the hitter's, the party's whole the same
+moved = 0; for _, x in ipairs(m1) do moved = moved + (x.cr or 0) end
+function sum(rep, key) local s = 0; for i = 1, 3 do s = s + rep.rows[i][key] end; return s end
+repD = { moved > 0 and math.abs((rep1.rows[2].dealt - rep0.rows[2].dealt) - moved) <= 1, math.abs((rep0.rows[1].dealt - rep1.rows[1].dealt) - moved) <= 1, math.abs(sum(rep1, "dealt") - sum(rep0, "dealt")) <= 1,
+  rep1.rows[2].share > rep0.rows[2].share and rep1.rows[1].share < rep0.rows[1].share, rep1.rows[3].dealt == rep0.rows[3].dealt }
+-- e. its own cooldowns shortened are nobody else's: a card with Rally and Maul keeps all of its Maul
+P = { crd("Both", { "maul", "rally" }, 1000, 100, "front", 30), crd("Third", {}, 1000, 10, "back", 10) }; resE = fight(P)
+ownE, usedE, coolE = true, 0, 0
+for _, e in ipairs(resE.events) do
+    if e.k == "cool" then coolE = coolE + 1 end
+    if e.k == "hit" and e.a == 1 and e.d == "maul" then usedE = usedE + 1; if type(e.cr) == "table" and keysOf(e.cr) ~= "" then ownE = false end end
+end
+ownE = { ownE and usedE >= 2 and coolE >= 1 }
+-- f. a healing brought back sooner: its part is the caller's in the report (the events by hand)
+ev = { { k = "hit", a = 4, t = 1, dmg = 100, hp = 900 }, { k = "mend", a = 3, t = 1, heal = 60, hp = 960, cr = { [2] = 6 } }, { k = "mend", a = 3, t = 1, heal = 40, hp = 1000, cr = { [3] = 5, [9] = 5, x = 5 } } }
+P3 = party(); repF = AR.ReportOf({ won = true, out = "win", events = ev, fell = {}, left = {}, rounds = 2, max = { 1000, 1000, 1000, 9000 }, hp = { 1000, 1000, 1000 } }, P3, {})
+healF = { repF.rows[3].healed == 94, repF.rows[2].healed == 6, repF.rows[1].healed == 0 }
+-- (and in a fight: a healer's Reprieve after a Rally says a tenth of it is the caller's)
+P = { crd("Tank", {}, 60000, 10, "front", 30), crd("Caller", { "rally" }, 60000, 10, "back", 20), crd("Healer", { "reprieve" }, 60000, 10, "back", 10) }
+resH = fight(P, 20, 7, 40000); h = read(resH, 3, "reprieve", 2, "mend")
+okH, someH = true, 0
+for _, x in ipairs(h) do if x.owed > 0 and x.cr then someH = someH + 1; if not near(x.cr, x.amt * math.min(1, x.owed / AR.ABIL.reprieve.cd) * 0.5) then okH = false end elseif x.owed == 0 and x.cr then okH = false end end
+healF[4] = okH and someH >= 1
+healF[5] = AR.ABIL.reprieve.cd
+""")
+check('189a the switch (AR.CREDIT.cool, a half), put away for the older checks; without it a Maul brought back sooner by a Rally is all the hitter\'s',
+      cc.eval('OFF189') is True and cc.eval('wasA[1]') is True and cc.eval('wasA[2]') is True, (cc.eval('wasA[1]'), cc.eval('wasA[2]'), cc.eval('#m0')))
+check('189b the shares of a use: turns saved over the ability\'s cooldown, times a half, for each who saved them; never the user\'s own, all together never more than the half; and their part of a hit or a healing is taken from what is left after what others are already given',
+      all(cc.eval('soonB[%d]' % i) is True for i in range(1, 9)), [cc.eval('soonB[%d]' % i) for i in range(1, 9)])
+check('189c AN ABILITY BROUGHT BACK SOONER ("Rally-style contribution consideration"): the fight goes exactly as it did; a Maul back a turn sooner says a sixth of its hit is the caller\'s, one that was not says nothing, and a plain attack never does',
+      all(cc.eval('fightC[%d]' % i) is True for i in range(1, 6)), [cc.eval('fightC[%d]' % i) for i in range(1, 6)] + [cc.eval('some'), cc.eval('free'), cc.eval('#m1')])
+check('189d the report: what the caller is given is taken off the hitter, the party\'s whole unchanged, and its share of the fight is larger for it',
+      all(cc.eval('repD[%d]' % i) is True for i in range(1, 6)), [cc.eval('repD[%d]' % i) for i in range(1, 6)] + [cc.eval('moved')])
+check('189e a card\'s own cooldowns, shortened by itself, are nobody else\'s', cc.eval('ownE[1]') is True, (cc.eval('usedE'), cc.eval('coolE')))
+check('189f a healing brought back sooner: its part is the shortener\'s in the report (never the healer\'s own, never one who is not there), and a fight says it of a Reprieve after a Rally',
+      all(cc.eval('healF[%d]' % i) is True for i in range(1, 5)), [cc.eval('healF[%d]' % i) for i in range(1, 6)] + [cc.eval('someH')])
+check('189g the guide says it', "and half of what it took. When a card brings another's ability back sooner, part of what that ability then deals or heals counts for the card that brought it back." in io.open('Guide.lua', encoding='utf-8').read(), None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
