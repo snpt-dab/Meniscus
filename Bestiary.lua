@@ -850,6 +850,101 @@ local function addKill(id, lvl, inFight, looted)
     changed(id)
     for _, fn in ipairs(B.killHeard) do pcall(fn, id, lvl) end
 end
+-- A body that is no kill of yours (0.1.1271; kept on B: the file is near its
+-- limit of names). Reported by the Curios thread: a corpse skinned that was
+-- never fought was counted as a kill ("counted when looted") and gave
+-- Curios a throw for a card. Two roads, both read:
+--   the loot window. The game says of a window only "auto loot" and "from
+--     an item" (LOOT_OPENED), and IsFishingLoot; nothing says skinning or
+--     gathering (LootFrame.lua, LootDocumentation.lua). So a window is told
+--     by what came just before it: a cast of YOURS with a bar (its START,
+--     then its SUCCEEDED) that ended within WITHIN seconds. No spell is
+--     named: which spells skin and gather on this game is not known. Such
+--     a window never counts a kill; on a corpse that IS a kill of yours
+--     (seen to die, or opened as a corpse before) what it holds is kept as
+--     before; on any other corpse nothing is kept. A window on a creature
+--     that is ALIVE (your target or under the mouse: picked pockets) keeps
+--     nothing either;
+--   the sight of a corpse (noteDeath). Counted only for a creature seen
+--     ALIVE before (as your target or by its nameplate): a corpse found
+--     lying, your target as a fight ends, was no kill of yours.
+-- MinimalUIDB.lootcame: the last twelve windows on a body not known as a
+-- kill, each with the last cast of yours before it. READ IT FIRST.
+local LH = { WITHIN = 1.0, alive = {}, old = {}, nAlive = 0, judged = {}, lying = {} }
+B.LootHow = LH
+function LH.Alive(unit)
+    if isTrue(call(UnitIsDead, unit)) then return end
+    local id, guid = npcID(unit)
+    if not id or LH.alive[guid] then return end
+    if LH.nAlive >= 600 then LH.old, LH.alive, LH.nAlive = LH.alive, {}, 0 end
+    LH.alive[guid] = true; LH.nAlive = LH.nAlive + 1
+end
+function LH.WasAlive(guid) return (LH.alive[guid] or LH.old[guid]) and true or false end
+-- (the three cast events of every unit come here: yours alone are kept)
+function LH.Cast(e, unit, castGUID, spellID)
+    if secret(unit) or unit ~= "player" then return end
+    local now = GetTime()
+    if e == "UNIT_SPELLCAST_START" then
+        LH.barAt = now
+        LH.barGUID = str(castGUID) and castGUID or nil
+        LH.barSpell = plain(spellID) and spellID or nil
+    elseif e == "UNIT_SPELLCAST_SUCCEEDED" then
+        local bar = false
+        if LH.barAt and now - LH.barAt < 15 then
+            bar = (LH.barGUID ~= nil and str(castGUID) and castGUID == LH.barGUID)
+                or (LH.barSpell ~= nil and plain(spellID) and spellID == LH.barSpell) or false
+        end
+        LH.barAt, LH.barGUID, LH.barSpell = nil, nil, nil
+        LH.lastAt, LH.lastBar, LH.lastSpell = now, bar, plain(spellID) and spellID or nil
+    end
+end
+-- (a loot window opens: asked once, before its slots are read)
+function LH.Open()
+    wipe(LH.judged)
+    LH.gathered = (LH.lastAt ~= nil and LH.lastBar == true and GetTime() - LH.lastAt <= LH.WITHIN) or false
+end
+function LH.Living(guid)
+    for i = 1, 2 do
+        local u = i == 1 and "target" or "mouseover"
+        local g = call(UnitGUID, u)
+        if str(g) and g == guid then
+            local d = call(UnitIsDead, u)
+            if not secret(d) and d == false then return true end
+        end
+    end
+    return false
+end
+function LH.Line(id, said)
+    if not MinimalUIDB then return end
+    local r = record(id)
+    local cast = "none this session"
+    if LH.lastAt then
+        local name = LH.lastSpell and C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, LH.lastSpell)
+        cast = string.format("%s, %s, %.2f s before", str(name) and name or (LH.lastSpell and ("spell " .. LH.lastSpell) or "a hidden spell"),
+            LH.lastBar and "with a bar" or "no bar", GetTime() - LH.lastAt)
+    end
+    if LH.barAt then cast = cast .. "; a cast with a bar was still going" end
+    local log = MinimalUIDB.lootcame
+    if type(log) ~= "table" then log = {}; MinimalUIDB.lootcame = log end
+    log[#log + 1] = string.format("%s: %s; your last cast: %s", (r and str(r.n) and r.n) or ("creature " .. id), said, cast)
+    while #log > 12 do table.remove(log, 1) end
+end
+-- Does what this window holds of that body go into the book?
+function LH.Counts(id, guid, known)
+    local j = LH.judged[guid]
+    if j ~= nil then return j end
+    local said
+    if LH.Living(guid) then j, said = false, "a window on a living creature: nothing kept"
+    elseif LH.gathered then
+        j = known and true or false
+        said = j and "a window by a cast of yours, on a kill of yours: what it holds kept, no kill counted"
+            or "a window by a cast of yours, on a corpse that was no kill of yours: nothing kept"
+    else j, said = true, "a corpse opened" end
+    LH.judged[guid] = j
+    if said ~= "a corpse opened" then diag("killdiag", said) end
+    if not known then LH.Line(id, said) end
+    return j
+end
 local function markDead(guid)
     if nDead > 600 then wipe(seenDead); nDead = 0 end
     seenDead[guid] = true; nDead = nDead + 1
@@ -860,6 +955,12 @@ local function noteDeath(unit)
     local id, guid = npcID(unit)
     if not id or seenDead[guid] then return end
     if isTrue(call(UnitIsTapDenied, unit)) then return end
+    if not LH.WasAlive(guid) then
+        -- (0.1.1271: a corpse found lying. Not marked: opened as a corpse it
+        -- still counts, by the loot window.)
+        if not LH.lying[guid] then LH.lying[guid] = true; diag("killdiag", "seen dead, never seen alive: not counted") end
+        return
+    end
     markDead(guid)
     local r = record(id)
     local name = r and r.n
@@ -1599,7 +1700,7 @@ local coinNow -- (the coin in the slot being read: to the first corpse it came f
 local function creditLoot(item, guid, ...)
     if guid == nil then return end
     local id = npcOf(guid)
-    if id then
+    if id and LH.Counts(id, guid, seenDead[guid] or seenLoot[guid] ~= nil) then
         local r = record(id, true)
         if coinNow then
             r.cn = (r.cn or 0) + coinNow
@@ -1626,6 +1727,7 @@ local function noteLoot()
     if not (GetNumLootItems and GetLootSourceInfo and GetLootSlotLink) then return end
     local n = call(GetNumLootItems)
     if not plain(n) then return end
+    LH.Open()
     for slot = 1, n do
         local link = call(GetLootSlotLink, slot)
         local item = str(link) and tonumber(link:match("item:(%d+)")) or nil
@@ -4245,6 +4347,7 @@ function B:OnInit(db)
         end
         if e == "PLAYER_REGEN_DISABLED" then pcall(fightStart) return end
         if e == "PLAYER_ENTERING_WORLD" then
+            pcall(LH.Alive, "target") -- (a target kept across a /reload has no "target changed")
             C_Timer.After(3, function() if not InCombatLockdown() then pcall(fightStart) end end)
             -- (Out of a dungeon: the creatures looted in there can be asked
             -- their names now; inside, the answer comes back hidden. 0.1.626)
@@ -4257,7 +4360,7 @@ function B:OnInit(db)
         if e == "CHAT_MSG_COMBAT_XP_GAIN" then pcall(noteXP, a1) return end
         if e == "LOSS_OF_CONTROL_ADDED" then pcall(noteControl) return end
         if e == "CHAT_MSG_COMBAT_FACTION_CHANGE" then pcall(noteRep, a1) return end
-        if e == "PLAYER_TARGET_CHANGED" then pcall(noteTarget); pcall(noteCorpse, "target") end
+        if e == "PLAYER_TARGET_CHANGED" then pcall(LH.Alive, "target"); pcall(noteTarget); pcall(noteCorpse, "target") end
         if e == "PLAYER_REGEN_ENABLED" then
             -- (0.1.884) What took control of you is hidden in a fight (207
             -- of 207 on record). One still on you as the fight ends is
@@ -4278,9 +4381,9 @@ function B:OnInit(db)
             -- (noteLook is not run: the game answered 0 for every creature
             -- asked, 39 of 39, so its forms can't be learned this way.)
         elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(observe, "mouseover"); pcall(noteCorpse, "mouseover")
-        elseif e == "NAME_PLATE_UNIT_ADDED" then if type(a1) == "string" then pcall(observe, a1) end
+        elseif e == "NAME_PLATE_UNIT_ADDED" then if type(a1) == "string" then pcall(LH.Alive, a1); pcall(observe, a1) end
         elseif e == "LOOT_OPENED" then pcall(noteLoot)
-        else pcall(noteCast, a1, a3, e == "UNIT_SPELLCAST_SUCCEEDED") end
+        else pcall(LH.Cast, e, a1, a2, a3); pcall(noteCast, a1, a3, e == "UNIT_SPELLCAST_SUCCEEDED") end
     end)
     -- (0.1.706) A boss fight's end names its bosses, by number and name.
     local enc = CreateFrame("Frame")

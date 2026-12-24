@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1271] = {
+        "Skinning a corpse you never fought no longer counts as a kill in the bestiary, and gives no throw for a Curios card.",
+        "A corpse found lying is no longer counted as a kill when it is your target as a fight ends.",
+    },
     [1270] = {
         "Curios: a level's colour in the Roam level menu now goes by its larger groups, five or six enemies. Before, small groups made a level look easier than it was.",
         "Curios: in the report, a card that brings another card's ability back sooner (Rally, Quicken) is given part of what that ability then deals or heals.",
