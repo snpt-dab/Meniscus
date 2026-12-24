@@ -7408,6 +7408,16 @@ end
 -- A fight settled: what it paid (read off the table's own state).
 function AR.DataFight(was, res, a, meet)
     if not AR.DataOn() or type(was) ~= "table" or type(res) ~= "table" then return nil end
+    -- (THE TABLE'S STATE BY ITS NAME ON AR, 0.1.1273. No fight's note had
+    -- been written in game since this function was made (0.1.1228), and
+    -- the line 0.1.1269 has each fight write said why: "attempt to index
+    -- global 'S' (a nil value)". `S` is a local of this file made far
+    -- BELOW this function, so here the name was a global, which the game
+    -- has none of; the tests' stand-in has one of that very name, so every
+    -- test passed. The stand-in lesson once more: test section 187 now
+    -- takes that global away for a fight, and looks for the name above
+    -- where it is made.)
+    local S = AR.State
     local rose, up, out = {}, 0, 0
     for i = 1, #(type(S.cards) == "table" and S.cards or {}) do
         local r = (type(S.rose) == "table" and plain(S.rose[i])) and S.rose[i] or 0
@@ -15922,6 +15932,13 @@ function AR.RunsDress(P)
 end
 -- A zone's record: how often its boss fell, the furthest fight reached
 -- (the boss is the last), how many fights it has.
+-- THE FURTHEST FIGHT IS SAID AS REACHED (0.1.1273; `AR.FAR_WORD = nil`:
+-- "Fight 2 of 5" as before). The player, with a picture of a run just
+-- begun under "Fight 2 of 5": "why does this say fight 2/5 when i failed
+-- the last run?" The line is the zone's record, the furthest fight ever
+-- reached there, and read as where the run stands. "Reached 2 of 5" now.
+-- The word is CLAUDE'S.
+AR.FAR_WORD = "Reached "
 function AR.RoadRecord(a, z)
     local won = type(a) == "table" and type(a.roadWon) == "table" and a.roadWon[z.zone] or nil
     local far = type(a) == "table" and type(a.roadFar) == "table" and a.roadFar[z.zone] or nil
@@ -15947,7 +15964,7 @@ function AR.RunsFill(R)
             if r.face and AR.LAYERS.boss then
                 local name = tostring(z.boss[1])
                 r.name:SetText(open and name or "Locked")
-                r.side:SetText(won > 0 and ("Cleared " .. won) or (far > 0 and ("Fight " .. min(far, of) .. " of " .. of) or ""))
+                r.side:SetText(won > 0 and ("Cleared " .. won) or (far > 0 and ((AR.FAR_WORD or "Fight ") .. min(far, of) .. " of " .. of) or ""))
                 local c = won > 0 and GREEN or T.textDim
                 r.side:SetTextColor(c[1], c[2], c[3])
                 -- (his head once he has been met there or beaten; the book's own of that name)

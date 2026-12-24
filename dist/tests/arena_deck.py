@@ -435,6 +435,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('ASSIST = AR.ASSIST; AR.ASSIST = nil')
     # (and the plus's tooltip is written as the mouse comes onto it and not again: written anew once its point is placed, since 0.1.1272, is section 191)
     r.execute('POINT_AGAIN = AR.POINT_AGAIN; AR.POINT_AGAIN = nil')
+    # (and a zone's furthest fight reads "Fight 2 of 5": "Reached 2 of 5", since 0.1.1273, is section 192)
+    r.execute('FAR_WORD = AR.FAR_WORD; AR.FAR_WORD = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -18766,6 +18768,56 @@ check('191b THE TOOLTIP IS WRITTEN AGAIN ("can it update without me having to mo
 check('191c with the mouse elsewhere a point placed writes no tooltip', all(v is True for v in P191('awayC', 3)), P191('awayC', 3))
 check('191d the last point placed: the plus is gone and its tooltip with it', all(v is True for v in P191('lastD', 4)), P191('lastD', 4))
 check('191e a fault in the tooltip costs the tooltip and not the point', all(v is True for v in P191('faultE', 3)), P191('faultE', 3))
+
+# 192. A ZONE'S FURTHEST FIGHT IS SAID AS REACHED; A FIGHT'S NOTE WITH NO GLOBAL OF THE TABLE'S STATE (0.1.1273). The player, with a picture of a run just begun under "Fight 2 of 5": "why does this say fight 2/5 when i failed the last run?" And read in the saved file, the line of 0.1.1269: "the note: ... attempt to index global 'S' (a nil value)".
+fw = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+fw.execute(r"""
+OFF192 = AR.FAR_WORD == nil and FAR_WORD == "Reached "
+AR.ROAD = ROAD; AR.SHARED = SHARED; AR.RULE_FILL = RULE_FILL; AR.ZONE_BG = ZONE_BG
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); R = win.rail
+function click(key) for _, b in ipairs(R.btns) do if b.key == key then b.scripts.OnClick(b) end end end
+click("runs"); xr = R.runs; x1, x2 = xr.rows[1], xr.rows[2]
+z1 = AR.ROAD[1].zone; of = #AR.ROAD[1].lv + 1
+a.roadWon = nil; a.roadFar = { [z1] = 2 }; AR.RunsFill(R); was = x1.side.text
+AR.FAR_WORD = FAR_WORD; AR.RunsFill(R)
+word = { was == "Fight 2 of " .. of, x1.side.text == "Reached 2 of " .. of, x2.side.text == "" }
+a.roadFar[z1] = 99; AR.RunsFill(R); word[4] = x1.side.text == "Reached " .. of .. " of " .. of
+a.roadWon = { [z1] = 3 }; AR.RunsFill(R); word[5] = x1.side.text == "Cleared 3"
+a.roadWon = nil; a.roadFar = nil; AR.RunsFill(R); word[6] = x1.side.text == ""
+""")
+check('192a the switch (AR.FAR_WORD), put away for the older checks; with it a zone\'s furthest fight reads "Reached 2 of 5" and not "Fight 2 of 5", held to the zone\'s last; a zone cleared and one never fought as before',
+      fw.eval('OFF192') is True and [fw.eval('word[%d]' % i) for i in range(1, 7)] == [True] * 6, [fw.eval('word[%d]' % i) for i in range(1, 7)] + [fw.eval('was')])
+ng = fresh(ZB, three=False, dice=True)
+ng.execute(r"""
+AR.FOE = FOE; AR.HEALTH_HITS = HEALTH_HITS; AR.CREDIT = CREDIT; AR.RECORD = RECORD; ns.version = "0.1.test"
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+MinimalUIDB.features = { arena = true }
+ST = AR.State
+-- (the game has no global named S: taken away for the whole fight)
+function fight() for _, c in ipairs(a.deck) do c.st, c.sr = nil, nil end
+    a.meet = nil; a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); ST.state = "ready"; ST.paused = nil
+    local keep = S; S = nil
+    local ok, err = pcall(function() AR:Refresh(); AR:Scout(); AR:Fight(); AR:Finish() end)
+    S = keep
+    return ok, MinimalUIDB.arenadatasay, err end
+function notes() local d = MinimalUIDB.arenadata; return d and #d.list or 0 end
+n0 = notes(); okN, sayN, errN = fight(); last = MinimalUIDB.arenadata and MinimalUIDB.arenadata.list[notes()] or {}
+bare = { okN, sayN == "0.1.test: kept", notes() == n0 + 1 or (last.k == "fight"), last.k == "fight", last.out ~= nil and last.r ~= nil }
+""")
+check('192b A FIGHT\'S NOTE IS WRITTEN IN A GAME WITH NO GLOBAL OF THE TABLE\'S STATE (the saved file: "attempt to index global \'S\'"): a whole fight with that global taken away keeps its note and says so',
+      [ng.eval('bare[%d]' % i) for i in range(1, 6)] == [True] * 5, [ng.eval('bare[%d]' % i) for i in range(1, 6)] + [ng.eval('sayN'), ng.eval('tostring(errN)')])
+# (and nowhere above where the file makes it is the state asked for by that bare name, unless the function takes it from AR first)
+src192 = io.open('Arena.lua', encoding='utf-8').read().split('\n')
+made = next(i for i, l in enumerate(src192) if l.startswith('local S = {'))
+import re as re192
+bad192, has = [], False
+for i, l in enumerate(src192[:made]):
+    if l.startswith('function ') or l.startswith('local function '): has = False
+    if re192.match(r'\s*local S = AR\.State\s*$', l): has = True
+    code = l.split('--')[0]
+    if not has and re192.search(r'(^|[^.A-Za-z_0-9"])S[.\[]', code): bad192.append(i + 1)
+check('192c above where Arena.lua makes the table\'s state, no function asks for it by its bare name without taking it from AR first', bad192 == [] and made > 5000, (bad192[:6], made))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
