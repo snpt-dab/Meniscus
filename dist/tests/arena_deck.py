@@ -425,6 +425,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('RUN_STAY = AR.RUN_STAY; AR.RUN_STAY = nil; SUPPLY_ART = AR.SUPPLY_ART; AR.SUPPLY_ART = nil; REPORT_HP = AR.REPORT_HP; AR.REPORT_HP = nil')
     # (and a zone is a line of fights: its branching paths are section 184's)
     r.execute('PATHS = AR.PATHS; AR.PATHS = nil')
+    # (and after a boss only the fallen stand up: section 185)
+    r.execute('UP_ALL = AR.UP_ALL; AR.UP_ALL = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -18395,6 +18397,29 @@ check('184i the guide says what a zone is now, what each kind of place gives, an
       and "On an expedition the report also shows each card's health." in GUIDE184 and 'a few fights, then the zone' not in GUIDE184, None)
 check('184j a rest has a picture of its own, a file of ours', os.path.isfile('Media/micro_path_rest.tga') and "I['path_rest']" in io.open('dist/icons.py', encoding='utf-8').read(), None)
 check('184h without the switch: no map, the card face down, straight to the next fight', all(v is True for v in all184('offH', 2)), all184('offH', 2))
+
+# 185. AFTER A BOSS EVERY HURT CARD IS GIVEN WHAT THE FALLEN ARE (0.1.1268). Asked "After a boss, should hurt cards get half back too, the same as fallen ones?": "Same for all".
+ub = fresh(ZB, three=False)
+ub.execute(SETUP182 + r"""
+OFF185 = AR.UP_ALL == nil and UP_ALL == true
+Z = AR.ROAD[1]
+win.go.onClick(); a.run.step = #Z.lv + 1; a.meet = AR.RunMeet(a, AR.Rng(3)); AR:Refresh()
+lone = a.meet.lone == true
+function boss(h) a.run.hp = {}; a.run.gate = nil; local p, hp = S.party, {}; for i = 1, #p do hp[i] = p[i].hp * h[i] end
+    AR.RunAfter(a, S.cards, p, { won = true, out = "win", hp = hp, fell = {}, left = {}, rounds = 2 }, AR.Rng(1))
+    local out = {}; for i, c in ipairs(S.cards) do out[i] = a.run.hp[c.u] end; return out end
+-- (as before: only the fallen)
+o = boss({ 0.02, 0, 0.8 }); wasA = near(o[1], 0.02) and o[2] == AR.RUN.up and near(o[3], 0.8) and o[1] < o[2] and a.run.gate == true
+-- (now: each as much as the fallen, on top of what it has; never over whole)
+AR.UP_ALL = UP_ALL
+o = boss({ 0.02, 0, 0.8 }); nowB = { near(o[1], 0.02 + AR.RUN.up), o[2] == AR.RUN.up, o[3] == nil, o[1] > o[2], a.run.gate == true }
+o = boss({ 0.5, 1, 0.49 }); nowB[6] = o[1] == nil and o[2] == nil and near(o[3], 0.99)
+""")
+check('185a the switch (AR.UP_ALL), put away for the older checks; without it only the fallen stand up, and a card left with next to nothing is worse off than one that fell',
+      ub.eval('OFF185') is True and ub.eval('lone') is True and ub.eval('wasA') is True, None)
+check('185b AFTER A BOSS EVERY HURT CARD IS GIVEN WHAT THE FALLEN ARE ("Same for all"): half on top of what it has, the fallen up at half, nobody over whole, and the card that survived is ahead of the one that fell',
+      all(ub.eval('nowB[%d]' % i) is True for i in range(1, 7)), [ub.eval('nowB[%d]' % i) for i in range(1, 7)])
+check('185c the guide says it', "or until the boss is beaten. A boss beaten gives every card half of its health back." in io.open('Guide.lua', encoding='utf-8').read(), None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

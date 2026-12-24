@@ -27351,9 +27351,18 @@ function AR.RunAfter(a, cards, party, result, rng)
             told.luck = AR.RUN.luck * ((plain(run.deep) and run.deep or 0) + 1)
             run.luck = (plain(run.luck) and run.luck or 0) + told.luck
         end
-        -- (those who fell stand up)
+        -- (those who fell stand up; and whoever is hurt is given as much
+        -- on top of what it has: AR.UP_ALL)
         for u, share in pairs(run.hp) do
-            if plain(share) and share <= 0 then run.hp[u] = AR.RUN.up end
+            if plain(share) then
+                if AR.UP_ALL then
+                    -- (a share is kept as nothing at least: a fallen card's is 0)
+                    share = share + AR.RUN.up
+                    run.hp[u] = share < 1 and share or nil
+                elseif share <= 0 then
+                    run.hp[u] = AR.RUN.up
+                end
+            end
         end
         if AR.ROAD[run.zi + 1] then
             run.gate = true
@@ -27408,6 +27417,13 @@ end
 -- map drawn for it, every place of its step open.
 AR.PATHS = { least = 2, most = 3, elite = 0.2, rest = 0.2, eliteUp = 2, mend = 1 / 3,
     node = 30, icon = 16, col = 66, pad = 26, line = 0.14, far = 0.38, past = 0.22 }
+-- AFTER A BOSS EVERY HURT CARD IS GIVEN WHAT THE FALLEN ARE (0.1.1268; nil:
+-- only the fallen stand up, at `AR.RUN.up`, and a card left with 1 health
+-- keeps 1). Told to the player as the same wrinkle as a rest's, and asked
+-- "should hurt cards get half back too, the same as fallen ones?": "Same
+-- for all". So each card of the mission gets `AR.RUN.up` of its health on
+-- top of what it has, a fallen one counting as none.
+AR.UP_ALL = true
 AR.PATH_KIND = {
     pack = { word = "Pack", icon = "micro_group", color = { 0.86, 0.86, 0.90 } },
     elite = { word = "Elite", icon = "micro_skull", color = { 0.92, 0.38, 0.35 } },
