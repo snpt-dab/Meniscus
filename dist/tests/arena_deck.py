@@ -421,6 +421,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_SEE = AR.MERGE_SEE; AR.MERGE_SEE = nil')
     # (and the report of a level risen says shares of the Base: the card's own numbers there, since 0.1.1265, are section 181's)
     r.execute('UP_NUMS = AR.UP_NUMS; AR.UP_NUMS = nil')
+    # (and a mission's fight unseats whoever it leaves with no vigor, the supplies wear the game's item pictures and the report says nothing of health: sections 182 to 184 have what is so since 0.1.1266)
+    r.execute('RUN_STAY = AR.RUN_STAY; AR.RUN_STAY = nil; SUPPLY_ART = AR.SUPPLY_ART; AR.SUPPLY_ART = nil; REPORT_HP = AR.REPORT_HP; AR.REPORT_HP = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -18055,6 +18057,179 @@ check('181b A RISE IN THE CARD\'S OWN NUMBERS ("this card says damage 7-12, but 
       all(v is True for v in all181('numB', 5)), (all181('numB', 5), ce181('say(f, "blaze", 2)')))
 check('181c the numbers of a line: a range is one where asked, a percent never begins one', all(v is True for v in all181('toksC', 4)), all181('toksC', 4))
 check('181d every ability at every level still says something, and a share is said without its Base only where the tooltip says that share too', all(v is True for v in all181('allD', 3)), (ce181('none'), ce181('mixed'), ce181('say(f, "barge", 3)'), ce181('say(f, "daze", 3)')))
+
+# 182. A MISSION'S FIGHT TAKES NOBODY OFF THE BOARD (0.1.1266). The player, of a mission's first fight won, with a picture of an empty board and the mission at "2 of 5": "i'm not sure what happened after i selected the Salve, the board cleared".
+SETUP182 = r"""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); LO = win.lands.opts
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 103 }, true); k4 = AR.Add(a, { id = 105 }, true)
+k1.lv, k2.lv, k3.lv, k4.lv = 8, 8, 8, 8
+-- (two pips, one pip, all three: after a zone's toll one, none, two)
+k1.st, k2.st = 2, 1
+a.party = { k1.u, k2.u, k3.u }; a.back = { [k3.u] = true }; AR.TeamKeep(a); S.state = "ready"; AR:Refresh()
+AR.ROAD = ROAD; AR.VICTORY = VICTORY; V = AR.VICTORY; AR:Refresh(); LO.set("run:1")
+RES = { out = "win", won = true }
+AR.Battle = function(party, foe, rng, tell) local hp = {}; for i, f in ipairs(party) do hp[i] = RES.won and math.floor(f.hp / 2) or 0 end; return { out = RES.out, won = RES.won, events = tell and {} or nil, rounds = 2, fell = {}, left = {}, hp = hp, turns = {} } end
+AR.RunDraw = function() return { "salve", "bandage", "tonic" } end
+function ticks(s) local g = 0; while g < s - 0.0001 do AR.Tick(nil, 0.05); g = g + 0.05 end end
+function play() win.go.onClick(); local g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end end
+function board() return table.concat(a.party, ",") end
+function resting() local _, t = AR.TeamAt(a); local n = 0; for _ in pairs(t.r) do n = n + 1 end; return n end
+function near(x, y) return type(x) == "number" and type(y) == "number" and math.abs(x - y) < 0.001 end
+"""
+# (as before: the fight unseats whoever it would leave with no vigor, and the supply is given to who is left)
+bw = fresh(ZB, three=False)
+bw.execute(SETUP182 + r"""
+knob = { AR.RUN_STAY == nil and RUN_STAY == true }
+win.go.onClick(); play(); ticks(V.report + 0.2)
+knob[2] = S.state == "over" and board() == tostring(k3.u) and resting() == 2 and AR.Pips(k1) == 1 and AR.Pips(k2) == 0
+""")
+check('182a the switch (AR.RUN_STAY), put away for the older checks: without it a mission\'s fight unseats a card that went in with one pip of vigor or none, though its pips are put back',
+      all(v is True for v in [bw.eval('knob[%d]' % n) for n in (1, 2)]), [bw.eval('knob[%d]' % n) for n in (1, 2)])
+bs = fresh(ZB, three=False)
+be182, bx182 = bs.eval, bs.execute
+def all182(name, n):
+    return [be182('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+bx182(SETUP182 + r"""
+AR.RUN_STAY = RUN_STAY
+was = board()
+win.go.onClick(); play(); ticks(V.report + 0.2)
+-- b. the fight won: everyone where they stood, in their rows, nobody resting, the pips as the zone's toll left them
+stayB = { S.state == "over" and board() == was and #a.party == 3, a.back[k3.u] == true and a.back[k1.u] == nil and a.back[k2.u] == nil, resting() == 0, AR.Pips(k1) == 1 and AR.Pips(k2) == 0 and AR.Pips(k3) == 2,
+    type(a.run) == "table" and a.run.step == 2 }
+h1, h2, h3 = a.run.hp[k1.u], a.run.hp[k2.u], a.run.hp[k3.u]
+-- c. the supply chosen is given to them: the salve mends all three
+win.report.picks[1].onClick()
+saltC = { S.state == "ready" and board() == was and #S.party == 3 and win.partySide.note.text == "3 of 5", a.run.pick == nil,
+    near(a.run.hp[k1.u], h1 + AR.RUN.mend) and near(a.run.hp[k2.u], h2 + AR.RUN.mend) and near(a.run.hp[k3.u], h3 + AR.RUN.mend), h1 > 0 and h1 < 0.6 }
+-- d. A MISSION LEFT WITH ITS CARDS OFF THE BOARD IS MENDED: those of the party that is up, resting, that fought in it
+_, t = AR.TeamAt(a)
+function broke(list) a.party = {}; a.back = {}; for _, c in ipairs(list) do if c.on then a.party[#a.party + 1] = c.card.u else t.r[c.card.u] = true end end end
+MinimalUIDB.arenarunmend = nil
+broke({ { card = k1 }, { card = k2 }, { card = k3 } }); AR:Refresh()
+mendD = { board() == was and #S.party == 3, a.back[k3.u] == true and a.back[k1.u] == nil, resting() == 0, MinimalUIDB.arenarunmend == 3 }
+-- (one of three gone: back in its own seat, the first)
+broke({ { card = k1 }, { card = k2, on = true }, { card = k3, on = true } }); a.back[k3.u] = true; AR:Refresh()
+mendD[5] = board() == was and MinimalUIDB.arenarunmend == 4
+-- (a card that rested before the mission began, so has no health in it: not seated; nor one the mission has no health for)
+t.p[#t.p + 1] = k4.u; t.r[k4.u] = true; AR:Refresh()
+mendD[6] = board() == was and t.r[k4.u] == true and MinimalUIDB.arenarunmend == 4
+keepH = a.run.hp[k1.u]; a.run.hp[k1.u] = nil; broke({ { card = k1 }, { card = k2, on = true }, { card = k3, on = true } }); AR:Refresh()
+mendD[7] = #a.party == 2 and t.r[k1.u] == true
+a.run.hp[k1.u] = keepH
+-- (nor one of the party that is not marked as resting)
+t.r[k1.u] = nil; AR:Refresh(); mendD[11] = #a.party == 2; t.r[k1.u] = true
+-- (and not without the switch)
+AR.RUN_STAY = nil; AR:Refresh(); mendD[8] = #a.party == 2; AR.RUN_STAY = RUN_STAY; AR:Refresh(); mendD[9] = board() == was
+-- (nothing to mend: nothing counted, nothing moved)
+n0 = MinimalUIDB.arenarunmend; AR:Refresh(); mendD[10] = MinimalUIDB.arenarunmend == n0 and AR.RunMend(a) == 0 and AR.RunMend({}) == 0
+-- e. the mission lost: no longer on one, the card with no vigor rests as any spent card does
+RES = { out = "loss", won = false }
+win.go.onClick(); play(); ticks(V.report + 0.2)
+lostE = { a.run == nil, board() == was }
+win.go.onClick()
+-- (and the one that rested before the mission stands again, now that nothing is locked)
+lostE[3] = S.state == "ready" and board() == (k1.u .. "," .. k3.u .. "," .. k4.u) and t.r[k2.u] == true and t.r[k4.u] == nil
+-- f. the board kept and put back, by itself
+a.party = { k3.u, k1.u }; a.back = { [k1.u] = true }; t.r = { [k2.u] = true }
+kept = AR.RunSeats(a); own = kept.p ~= a.party and kept.b ~= a.back and kept.r ~= t.r
+a.party = { k1.u }; a.back = { [k3.u] = true }; t.r[k1.u] = true; t.r[k3.u] = true
+AR.RunSeats(a, kept)
+seatsF = { board() == (k3.u .. "," .. k1.u), a.back[k1.u] == true and a.back[k3.u] == nil, t.r[k2.u] == true and t.r[k1.u] == nil and t.r[k3.u] == nil, AR.RunSeats(nil) == nil, own }
+""")
+check('182b A MISSION\'S FIGHT TAKES NOBODY OFF THE BOARD ("i\'m not sure what happened after i selected the Salve, the board cleared"): cards that went in with one pip and with none stand where they stood, in their rows, nobody marked as resting, the pips as the toll left them',
+      all(v is True for v in all182('stayB', 5)), all182('stayB', 5))
+check('182c and the supply chosen next is given to them: the salve mends every one', all(v is True for v in all182('saltC', 4)), all182('saltC', 4))
+check('182d a mission left with its cards off the board is mended as the table is laid: those of the party that is up, resting, that fought in it, in their seats and rows; not one that rested before it began, not without the switch; counted',
+      all(v is True for v in all182('mendD', 11)), all182('mendD', 11))
+check('182e the mission lost: the card with no vigor leaves and rests, as any spent card', all(v is True for v in all182('lostE', 3)), all182('lostE', 3))
+check('182f the board kept and put back: who stands, the rows, who rests', all(v is True for v in all182('seatsF', 5)), all182('seatsF', 5))
+
+# 183. EACH CARD'S HEALTH ON THE REPORT, ON A MISSION, AND THE SUPPLIES' OWN PICTURES (0.1.1266). The player: "it's difficult to make a choice when i can't see the HP of my cards", and of the supplies: "i think i'd rather use your icons or have some generated for these options".
+hq = fresh(ZB, three=False)
+he183, hx183 = hq.eval, hq.execute
+def all183(name, n):
+    return [he183('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+hx183(SETUP182 + r"""
+knob = { AR.REPORT_HP == nil and AR.SUPPLY_ART == nil and type(REPORT_HP) == "table" and SUPPLY_ART == true }
+AR.RUN_STAY = RUN_STAY; AR.REPORT_HP = REPORT_HP; AR.SUPPLY_ART = SUPPLY_ART; HP = AR.REPORT_HP; X = V.x
+GREENC, GOLDC, REDC = { 0.45, 0.85, 0.50 }, { 0.95, 0.76, 0.34 }, { 0.92, 0.38, 0.35 }
+function isCol(t, c) return type(t) == "table" and near(t[1], c[1]) and near(t[2], c[2]) and near(t[3], c[3]) end
+FR = { 0.8, 0.4, 0 }
+AR.Battle = function(party, foe, rng, tell) local hp = {}; for i, f in ipairs(party) do hp[i] = math.floor(f.hp * FR[i]) end; return { out = "win", won = true, events = tell and {} or nil, rounds = 2, fell = {}, left = {}, hp = hp, turns = {} } end
+win.go.onClick(); play(); ticks(V.report + 0.2)
+B = win.report; rep = S.ending.rep; R = B.rows
+-- a. what each row is told: what the mission keeps of the card's health, and the whole of it
+toldA = { rep.hp == true }
+ok = true
+for i, c in ipairs({ k1, k2, k3 }) do
+    local f, sh = S.party[i], a.run.hp[c.u]
+    local want = sh <= 0 and 0 or math.max(1, math.floor(f.hp * sh + 0.5))
+    if not (rep.rows[i].hp == want and rep.rows[i].hpMax == math.floor(f.hp + 0.5)) then ok = false end
+end
+toldA[2] = ok and rep.rows[1].hp > rep.rows[1].hpMax * 0.7 and rep.rows[3].hp == 0
+-- b. on the report: the number, the line in the card's own colours, the whole health; a card that lies out 0 in red with no line
+shownB = { B.hpHead.shown == true and B.hpHead.text == "Health", R[1].hpNum.shown == true and R[1].hpNum.text == tostring(rep.rows[1].hp) and R[1].hpMax.text == tostring(rep.rows[1].hpMax) and R[1].hpBg.shown == true,
+    R[1].hpFill.shown == true and near(R[1].hpFill.w, HP.bar * rep.rows[1].hp / rep.rows[1].hpMax) and isCol(R[1].hpFill.ctex, GREENC),
+    R[2].hpFill.shown == true and isCol(R[2].hpFill.ctex, GOLDC) and R[2].hpFill.w < R[1].hpFill.w,
+    R[3].hpNum.text == "0" and isCol(R[3].hpNum.color, REDC) and R[3].hpFill.shown ~= true and R[3].hpBg.shown == true and not isCol(R[1].hpNum.color, REDC),
+    R[4].hpNum.shown ~= true and R[4].hpBg.shown ~= true and R[4].hpFill.shown ~= true and R[4].hpMax.shown ~= true }
+-- (a quarter or less: red)
+rep.rows[2].hp = math.floor(rep.rows[2].hpMax * 0.2); AR.ReportShow(rep); shownB[7] = isCol(R[2].hpFill.ctex, REDC)
+-- c. where it stands: between the name and the card's part; the rest of the table and the box that much further right and wider
+placeC = { R[1].hpNum.point[1] == "TOPRIGHT" and R[1].hpNum.point[2] == B.tbl and R[1].hpNum.point[4] == X.bar + HP.num, R[1].hpFill.point[2] == B.tbl and R[1].hpFill.point[4] == X.bar + HP.num + HP.gap and R[1].hpBg.w == HP.bar,
+    R[1].hpMax.point[4] == X.bar + HP.num + HP.gap + HP.bar + HP.gap and R[1].hpMax.point[4] + 20 <= X.bar + HP.w,
+    B.rest ~= B.tbl and B.rest.point[2] == B.tbl and B.rest.point[4] == HP.w, R[1].dealt.point[2] == B.rest and R[1].barBg.point[2] == B.rest and R[1].xpNew.point[2] == B.rest and B.barHead.point[2] == B.rest,
+    R[1].name.point[2] == B.tbl and B.box.w == V.w + HP.w + (rep.spread and AR.SPREAD and AR.SPREAD.w or 0), B.hpHead.point[4] == X.bar + HP.num + HP.gap + HP.bar / 2 }
+-- d. THE SUPPLIES IN PICTURES OF OUR OWN: on the report, each in its colour, the whole picture
+artD = {}
+ok = true
+for n = 1, 3 do
+    local p, d = B.picks[n], AR.SUPPLY[a.run.pick[n]]
+    if not (p.pic.shown == true and p.pic.file == AR.Art() .. d.art .. ".tga" and p.pic.coord[1] == 0 and p.pic.coord[2] == 1 and isCol(p.pic.vcolor, d.tint) and p.label == d.word) then ok = false end
+end
+artD[1] = ok
+arts, tints = {}, {}
+for _, key in ipairs(AR.SUPPLIES) do local d = AR.SUPPLY[key]; arts[#arts + 1] = d.art; tints[table.concat(d.tint, ",")] = true end
+nt = 0; for _ in pairs(tints) do nt = nt + 1 end
+da, na = {}, 0; for _, n in ipairs(arts) do if not da[n] then da[n] = true; na = na + 1 end end
+artD[2] = #arts == #AR.SUPPLIES and nt == #AR.SUPPLIES and na == #AR.SUPPLIES
+-- (without the switch, and for one with no picture of ours: the game's, cut and untinted)
+tx = B.picks[1].pic
+AR.SUPPLY_ART = nil; artD[3] = AR.SupplyPic(tx, AR.SUPPLY.salve) == true and tx.file == "Interface\\Icons\\inv_firstaid_healingsalve" and near(tx.coord[1], 0.08) and tx.vcolor[1] == 1 and tx.vcolor[2] == 1
+AR.SUPPLY_ART = SUPPLY_ART; artD[4] = AR.SupplyPic(tx, { icon = "x" }) == true and tx.file == "Interface\\Icons\\x" and AR.SupplyPic(tx, {}) == false and AR.SupplyPic(tx, nil) == false and AR.SupplyPic(nil, AR.SUPPLY.salve) == false
+artD[5] = AR.SupplyPic(tx, { art = "micro_potion" }) == true and tx.file == AR.Art() .. "micro_potion.tga" and isCol(tx.vcolor, ns.Theme.text)
+-- (and in the supplies' own box, where the report was put away)
+B.scripts.OnClick(B); win.go.onClick(); bx = win.runBox
+ok = bx.shown == true
+for n = 1, 3 do local p, d = bx.opt[n], AR.SUPPLY[a.run.pick[n]]; if not (p.pic.shown == true and p.pic.file == AR.Art() .. d.art .. ".tga" and isCol(p.pic.vcolor, d.tint)) then ok = false end end
+artD[6] = ok
+-- e. the salve taken: the next report says the mended healths; a report with no healths: no column, the table where it was
+AR:RunPick(1)
+FR = { 1, 1, 1 }; win.go.onClick(); play(); ticks(V.report + 0.2); rep2 = S.ending.rep
+nextE = { rep2.hp == true and rep2.rows[1].hp == rep2.rows[1].hpMax and R[1].hpFill.w == HP.bar and R[1].hpNum.text == R[1].hpMax.text }
+rep2.hp = nil; AR.ReportShow(rep2)
+nextE[2] = B.hpHead.shown ~= true and R[1].hpNum.shown ~= true and R[1].hpFill.shown ~= true and R[1].hpBg.shown ~= true and R[1].hpMax.shown ~= true and B.rest.point[4] == 0 and B.box.w == V.w + (rep2.spread and AR.SPREAD and AR.SPREAD.w or 0)
+nextE[3] = AR.ReportHpOf({ rows = { {} } }, { }, { k1 }, S.party) == false and AR.ReportHpOf(nil, a, {}, {}) == false
+-- (no health kept for a card: it is whole; nobody to tell of: no healths)
+wasH = a.run.hp[k1.u]; a.run.hp[k1.u] = nil; r5 = { rows = { {} } }; AR.ReportHpOf(r5, a, { k1 }, S.party); a.run.hp[k1.u] = wasH
+r6 = { rows = { {} } }; nextE[6] = r5.rows[1].hp == r5.rows[1].hpMax and r5.rows[1].hp > 0 and AR.ReportHpOf(r6, a, {}, {}) == false and r6.hp == nil
+r3 = { rows = { {}, {} } }; nextE[4] = AR.ReportHpOf(r3, a, { k1 }, S.party) == true and r3.hp == true and r3.rows[1].hp ~= nil and r3.rows[2].hp == nil
+-- (a tonic: the whole health is the mission's)
+cs, ps = AR.Party(a, AR.scale or 1); plainHp = ps[1].hp; a.run.boon.tonic = (a.run.boon.tonic or 0) + 1; AR.RunParty(a, cs, ps); r4 = { rows = { {} } }; AR.ReportHpOf(r4, a, cs, ps)
+nextE[5] = r4.rows[1].hpMax == math.max(1, math.floor(plainHp * (1 + a.run.boon.tonic * AR.RUN.tonic) + 0.5)) and r4.rows[1].hpMax > plainHp and r4.rows[1].hp == r4.rows[1].hpMax
+""")
+import os as _os
+ARTS183 = [he183('arts[%d]' % n) for n in range(1, 6)]
+check('183a the switches (AR.REPORT_HP, AR.SUPPLY_ART), put away for the older checks', he183('knob[1]') is True, he183('knob[1]'))
+check('183b EACH CARD\'S HEALTH ON THE REPORT ("it\'s difficult to make a choice when i can\'t see the HP of my cards"): each row is told what the mission keeps of the card\'s health and the whole of it',
+      all(v is True for v in all183('toldA', 2)), all183('toldA', 2))
+check('183c drawn: the number, a line in the card\'s own colours (green, gold from a half, red from a quarter), the whole health; a card that lies out reads 0 in red with no line; no row, nothing',
+      all(v is True for v in all183('shownB', 7)), all183('shownB', 7))
+check('183d it stands between the name and the card\'s part, and the rest of the table and the box are that much further right and wider', all(v is True for v in all183('placeC', 7)), all183('placeC', 7))
+check('183e THE SUPPLIES IN PICTURES OF OUR OWN ("i think i\'d rather use your icons"): on the report and in the supplies\' own box, each in its colour, whole; five pictures, five colours, every file there; without the switch the game\'s',
+      all(v is True for v in all183('artD', 6)) and all(isinstance(n, str) and _os.path.exists('Media/%s.tga' % n) for n in ARTS183), (all183('artD', 6), ARTS183))
+check('183f the next report says the mended healths; a report with no healths has no column and the table where it was; a tonic\'s whole health', all(v is True for v in all183('nextE', 6)), all183('nextE', 6))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

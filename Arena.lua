@@ -13963,6 +13963,11 @@ function AR.Setup(a)
     local given = AR.Starter(a, AR.ladder)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck" .. ((type(AR.START) == "table" and AR.START.random) and "." or ": the weakest creatures you have met.")) end
     pcall(AR.TeamBack, a)
+    -- (a mission whose cards a fight took off the board: back on it, AR.RUN_STAY)
+    if AR.RUN_STAY and type(a.run) == "table" then
+        local okM, errM = pcall(AR.RunMend, a)
+        if not okM and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errM) end
+    end
     S.cards, S.party = AR.Party(a, AR.scale)
     if type(a.run) == "table" then
         local okR, errR = pcall(AR.RunParty, a, S.cards, S.party)
@@ -17470,6 +17475,8 @@ function AR.LiveRun(d, t, al)
     -- each zone begins)
     local onRun = type(L.a.run) == "table"
     local pips = onRun and AR.RunPips(S.cards) or nil
+    -- (nor does anyone leave the board for it: AR.RUN_STAY)
+    local seats = (onRun and AR.RUN_STAY) and AR.RunSeats(L.a) or nil
     -- (for a balance pass, on the player's own machine: AR.DATA)
     local dataWas = AR.DataOn() and select(2, pcall(AR.DataBefore, S.cards, S.party)) or nil
     -- (a party far above the meeting's level keeps a part: AR.OVER_LV)
@@ -17487,6 +17494,7 @@ function AR.LiveRun(d, t, al)
     if AR.TRACE then pcall(AR.TraceKeep, got) end
     if onRun then
         AR.RunPips(S.cards, pips)
+        if seats then AR.RunSeats(L.a, seats) end
         S.spent, S.found, S.foundArm = {}, nil, nil
         -- (what the mission makes of it; told when the fight is over on the
         -- table, AR:Finish. No ability is found on a mission.)
@@ -26018,27 +26026,37 @@ function AR.ReportMake()
     tbl:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -V.top)
     tbl:SetFrameLevel(box:GetFrameLevel() + 1)
     b.tbl = tbl
-    b.group = text(tbl, 9, true, T.textDim)
-    b.group:SetPoint("TOP", tbl, "TOPLEFT", (X.dealt - 30 + X.healed) / 2, 0)
+    -- (everything right of the names on a frame of its own: it stands
+    -- further right where each card's health is shown, AR.REPORT_HP)
+    local rest = tbl
+    if AR.REPORT_HP then
+        rest = CreateFrame("Frame", nil, tbl)
+        rest:SetSize(V.w, 10)
+        rest:SetPoint("TOPLEFT", tbl, "TOPLEFT", 0, 0)
+        rest:SetFrameLevel(tbl:GetFrameLevel())
+    end
+    b.rest = rest
+    b.group = text(rest, 9, true, T.textDim)
+    b.group:SetPoint("TOP", rest, "TOPLEFT", (X.dealt - 30 + X.healed) / 2, 0)
     b.group:SetText("DAMAGE")
-    b.rule = tbl:CreateTexture(nil, "BORDER")
-    b.rule:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.dealt - 30, -V.rule)
+    b.rule = rest:CreateTexture(nil, "BORDER")
+    b.rule:SetPoint("TOPLEFT", rest, "TOPLEFT", X.dealt - 30, -V.rule)
     b.rule:SetSize(X.healed - X.dealt + 30, 1)
     b.rule:SetColorTexture(1, 1, 1, 0.12)
     b.heads = {}
     for _, h in ipairs({ { "Dealt", X.dealt }, { "Taken", X.taken }, { "Prevented", X.prevented }, { "Healed", X.healed } }) do
-        local fs = text(tbl, 9, false, T.textDim)
-        fs:SetPoint("TOPRIGHT", tbl, "TOPLEFT", h[2], -V.heads)
+        local fs = text(rest, 9, false, T.textDim)
+        fs:SetPoint("TOPRIGHT", rest, "TOPLEFT", h[2], -V.heads)
         fs:SetText(h[1])
         b.heads[#b.heads + 1] = fs
         if h[1] == "Prevented" then b.prevHead = fs end
     end
     -- (over the bar, where it is a card's part in the fight: AR.CREDIT)
-    b.barHead = text(tbl, 9, false, T.textDim)
-    b.barHead:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, -V.heads)
+    b.barHead = text(rest, 9, false, T.textDim)
+    b.barHead:SetPoint("TOPLEFT", rest, "TOPLEFT", X.bar, -V.heads)
     b.barHead:SetText("Contribution")
-    b.lvHead = text(tbl, 9, false, T.textDim)
-    b.lvHead:SetPoint("TOP", tbl, "TOPLEFT", X.xp + V.xpBar / 2, -V.heads)
+    b.lvHead = text(rest, 9, false, T.textDim)
+    b.lvHead:SetPoint("TOP", rest, "TOPLEFT", X.xp + V.xpBar / 2, -V.heads)
     b.lvHead:SetText("Level")
     b.rows = {}
     for i = 1, AR.PARTY do
@@ -26057,46 +26075,58 @@ function AR.ReportMake()
         -- 0.1.1153, the player with a picture of it: "i think move the
         -- star up a smidge")
         r.star:SetPoint("RIGHT", r.name, "LEFT", -5, 1.5)
-        r.barBg = tbl:CreateTexture(nil, "BORDER")
+        r.barBg = rest:CreateTexture(nil, "BORDER")
         r.barBg:SetSize(V.bar, 4)
-        r.barBg:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, y - 4)
+        r.barBg:SetPoint("TOPLEFT", rest, "TOPLEFT", X.bar, y - 4)
         r.barBg:SetColorTexture(1, 1, 1, 0.07)
-        r.bar = tbl:CreateTexture(nil, "ARTWORK")
+        r.bar = rest:CreateTexture(nil, "ARTWORK")
         r.bar:SetSize(1, 4)
-        r.bar:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, y - 4)
+        r.bar:SetPoint("TOPLEFT", rest, "TOPLEFT", X.bar, y - 4)
         -- (ITS PART AS A NUMBER, 0.1.1121; `AR.VICTORY.part = nil`: the
         -- line alone. The player: "can we write in a contribution score
         -- value?" Its share of the party's whole score, in percent, after
         -- its line: the five add up to a hundred, and the line (beside the
         -- best one's) says the same thing. That it is the share and not
         -- the score itself is this thread's.)
-        r.part = text(tbl, 10, false, T.textDim)
-        r.part:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar + V.bar + 6, y)
+        r.part = text(rest, 10, false, T.textDim)
+        r.part:SetPoint("TOPLEFT", rest, "TOPLEFT", X.bar + V.bar + 6, y)
         for _, k in ipairs({ "dealt", "healed", "prevented", "taken", "lvl", "got" }) do
-            r[k] = text(tbl, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
-            r[k]:SetPoint("TOPRIGHT", tbl, "TOPLEFT", X[k], y)
+            r[k] = text(rest, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
+            r[k]:SetPoint("TOPRIGHT", rest, "TOPLEFT", X[k], y)
         end
         -- (its xp to the next level: the whole of it, what is new of it
         -- brighter, and the level that follows)
-        r.xpBg = tbl:CreateTexture(nil, "BORDER")
+        r.xpBg = rest:CreateTexture(nil, "BORDER")
         r.xpBg:SetSize(V.xpBar, 4)
-        r.xpBg:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.xp, y - 4)
+        r.xpBg:SetPoint("TOPLEFT", rest, "TOPLEFT", X.xp, y - 4)
         r.xpBg:SetColorTexture(1, 1, 1, 0.07)
-        r.xp = tbl:CreateTexture(nil, "ARTWORK")
+        r.xp = rest:CreateTexture(nil, "ARTWORK")
         r.xp:SetSize(1, 4)
-        r.xp:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.xp, y - 4)
+        r.xp:SetPoint("TOPLEFT", rest, "TOPLEFT", X.xp, y - 4)
         -- (in the colour of the line on a card's face, 0.1.1114; the
         -- player: "make the report's xp bar violet to match". Green
         -- until then, and without AR.XPLINE.)
         local xc = AR.XPLINE and AR.XPLINE.col or GREEN
         r.xp:SetColorTexture(xc[1], xc[2], xc[3], 0.4)
-        r.xpNew = tbl:CreateTexture(nil, "OVERLAY")
+        r.xpNew = rest:CreateTexture(nil, "OVERLAY")
         r.xpNew:SetSize(1, 4)
         r.xpNew:SetColorTexture(xc[1], xc[2], xc[3], 1)
         r.xpNew.y = y - 4
-        r.next = text(tbl, 10, false, T.textDim)
-        r.next:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.xp + V.xpBar + 6, y)
+        r.next = text(rest, 10, false, T.textDim)
+        r.next:SetPoint("TOPLEFT", rest, "TOPLEFT", X.xp + V.xpBar + 6, y)
+        -- (its health on a mission, between its name and its part: AR.REPORT_HP)
+        if AR.REPORT_HP then
+            local okH, errH = pcall(AR.ReportHpMake, tbl, r, y)
+            if not okH and MinimalUIDB then MinimalUIDB.arenareporthpfail = tostring(errH) end
+        end
         b.rows[i] = r
+    end
+    if AR.REPORT_HP then
+        local HP = AR.REPORT_HP
+        b.hpHead = text(tbl, 9, false, T.textDim)
+        b.hpHead:SetPoint("TOP", tbl, "TOPLEFT", X.bar + HP.num + HP.gap + HP.bar / 2, -V.heads)
+        b.hpHead:SetText("Health")
+        b.hpHead:Hide()
     end
     b.spoils = {}
     for k = 1, 6 do b.spoils[k] = text(box, 10, false) end
@@ -26135,6 +26165,75 @@ function AR.ReportMake()
     return b
 end
 -- The report `rep` (AR.ReportOf), over the table.
+-- EACH CARD'S HEALTH ON THE REPORT, ON A MISSION (0.1.1266; `AR.REPORT_HP
+-- = nil`: none, and the table as before). The player, of the supplies
+-- offered on the report (one mends the card hurt worst, one every card
+-- standing, the report over the board): "it's difficult to make a choice
+-- when i can't see the HP of my cards". After a mission's fight, while the
+-- mission goes on, each row says what the card goes on with: the number, a
+-- line of its share (green, gold from a half down, red from a quarter:
+-- a card's own colours), and its whole health, dim; a card that lies out
+-- reads 0 in red. It is what the mission keeps (`run.hp`: those who fell
+-- to a boss are up again at a half), of its health WITH the mission's
+-- tonics. It stands between the name and the card's part, and the rest of
+-- the table and the box are `w` wider for it. Outside a mission nothing
+-- is kept from fight to fight, so nothing is shown. Claude's: the place,
+-- the look, that the whole health is said too.
+AR.REPORT_HP = { w = 110, num = 24, gap = 6, bar = 44 }
+-- What each row is told: `hp` and `hpMax`. True where the report has them.
+function AR.ReportHpOf(rep, a, cardList, party)
+    local run = type(a) == "table" and AR.OnRun(a) or nil
+    if not AR.REPORT_HP or type(rep) ~= "table" or type(rep.rows) ~= "table" or not run or type(run.hp) ~= "table" then return false end
+    local any = false
+    for i, r in ipairs(rep.rows) do
+        local card, f = type(cardList) == "table" and cardList[i] or nil, type(party) == "table" and party[i] or nil
+        if type(card) == "table" and type(f) == "table" and plain(f.hp) and f.hp > 0 then
+            local share = run.hp[card.u]
+            share = plain(share) and max(0, min(1, share)) or 1
+            r.hpMax = floor(f.hp + 0.5)
+            r.hp = share <= 0 and 0 or max(1, floor(f.hp * share + 0.5))
+            any = true
+        end
+    end
+    rep.hp = any or nil
+    return any
+end
+function AR.ReportHpMake(tbl, r, y)
+    local HP, X = AR.REPORT_HP, AR.VICTORY.x
+    r.hpNum = text(tbl, 10, true)
+    r.hpNum:SetPoint("TOPRIGHT", tbl, "TOPLEFT", X.bar + HP.num, y)
+    r.hpBg = tbl:CreateTexture(nil, "BORDER")
+    r.hpBg:SetSize(HP.bar, 4)
+    r.hpBg:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar + HP.num + HP.gap, y - 4)
+    r.hpBg:SetColorTexture(1, 1, 1, 0.07)
+    r.hpFill = tbl:CreateTexture(nil, "ARTWORK")
+    r.hpFill:SetSize(1, 4)
+    r.hpFill:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar + HP.num + HP.gap, y - 4)
+    r.hpMax = text(tbl, 10, false, T.textDim)
+    r.hpMax:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar + HP.num + HP.gap + HP.bar + HP.gap, y)
+end
+-- `d`: the row's line of the report (nothing: no such row); `on`: the
+-- report has healths.
+function AR.ReportHpRow(r, d, on)
+    local HP = AR.REPORT_HP
+    local has = (HP and on and type(d) == "table" and plain(d.hp) and plain(d.hpMax) and d.hpMax > 0) and true or false
+    r.hpNum:SetShown(has)
+    r.hpBg:SetShown(has)
+    r.hpMax:SetShown(has)
+    if not has then
+        r.hpFill:Hide()
+        return false
+    end
+    local share = max(0, min(1, d.hp / d.hpMax))
+    local col = share > 0.5 and GREEN or (share > 0.25 and GOLD or RED)
+    r.hpNum:SetText(tostring(d.hp))
+    if share > 0 then r.hpNum:SetTextColor(T.text[1], T.text[2], T.text[3]) else r.hpNum:SetTextColor(RED[1], RED[2], RED[3]) end
+    r.hpMax:SetText(tostring(d.hpMax))
+    r.hpFill:SetShown(share > 0)
+    r.hpFill:SetWidth(max(1, HP.bar * share))
+    r.hpFill:SetColorTexture(col[1], col[2], col[3], 1)
+    return true
+end
 function AR.ReportShow(rep)
     local V = AR.VICTORY
     local b = V and type(rep) == "table" and AR.ReportMake() or nil
@@ -26193,15 +26292,23 @@ function AR.ReportShow(rep)
             r.xpNew:SetShown(fresh >= 1)
             r.xpNew:SetWidth(max(1, fresh))
             r.xpNew:ClearAllPoints()
-            r.xpNew:SetPoint("TOPLEFT", b.tbl, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
+            r.xpNew:SetPoint("TOPLEFT", b.rest or b.tbl, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
         end
+        if r.hpNum then AR.ReportHpRow(r, d, rep.hp) end
+    end
+    -- (each card's health on a mission: the rest of the table further right)
+    local hpW = (AR.REPORT_HP and b.hpHead and rep.hp) and AR.REPORT_HP.w or 0
+    if b.hpHead then b.hpHead:SetShown(hpW > 0) end
+    if b.rest and b.rest ~= b.tbl then
+        b.rest:ClearAllPoints()
+        b.rest:SetPoint("TOPLEFT", b.tbl, "TOPLEFT", hpW, 0)
     end
     b.prevHead:SetShown(rep.top ~= nil)
     b.barHead:SetShown(rep.top ~= nil)
     -- (the box wider where the party's parts stand beside the table: AR.SPREAD)
     local SP = AR.SPREAD
     local spread = (SP and b.spread and type(rep.spread) == "table") and rep.spread or nil
-    b.wide = V.w + (spread and SP.w or 0)
+    b.wide = V.w + hpW + (spread and SP.w or 0)
     b.box:SetWidth(b.wide)
     -- (what rose, as its card, and the table under it: AR.UPS)
     local top = V.top
@@ -26235,7 +26342,7 @@ function AR.ReportShow(rep)
         if d then
             offered = true
             p.tip = d.tip
-            p.pic:SetTexture("Interface\\Icons\\" .. d.icon)
+            AR.SupplyPic(p.pic, d)
             p:SetLabel(d.word)
             p:Repaint()
         end
@@ -26247,7 +26354,7 @@ function AR.ReportShow(rep)
     local low = 0
     if b.spread then
         local cy = max(top + (SP and SP.high or 0), top + (V.rows + n * V.row) / 2 + 4)
-        local okS, shown = pcall(AR.SpreadShow, b, spread, V.w + (SP and SP.w or 0) / 2 - 6, cy)
+        local okS, shown = pcall(AR.SpreadShow, b, spread, V.w + hpW + (SP and SP.w or 0) / 2 - 6, cy)
         if okS and shown then low = cy + SP.high + 10 end
     end
     b.box:SetHeight(max(low, -y + 54 + (offered and 18 or 0)))
@@ -26290,6 +26397,9 @@ function AR.EndShow(res)
         local a = AR.Bank()
         local run = a and AR.OnRun(a) or nil
         if rep and res.out == "win" and run and not run.gate and type(run.pick) == "table" then rep.picks = { run.pick[1], run.pick[2], run.pick[3] } end
+        -- (and what each card goes on with: AR.REPORT_HP; only after a fight
+        -- of the mission's own)
+        if rep and run and type(with.told) == "table" then pcall(AR.ReportHpOf, rep, a, S.cards, S.party) end
     end
     S.ending = { res = res, t = 0, rep = rep, at = at }
     if res.out == "win" then S.heat, S.glow = 1, "win" else S.glow = nil end
@@ -26818,12 +26928,36 @@ AR.SUPPLIES = { "bandage", "salve", "elixir", "tonic", "whetstone" }
 -- this build's own source. That THIS client has the other three files is
 -- not measured: one it has not shows no picture.)
 AR.SUPPLY = {
-    bandage = { word = "Bandage", icon = "inv_misc_bandage_01", tip = "The card hurt worst is whole again. One that fell stands up at half." },
-    salve = { word = "Salve", icon = "inv_firstaid_healingsalve", tip = "Every card still standing gets a quarter of its health back." },
-    elixir = { word = "Elixir", icon = "inv_potion_54", tip = "Every card hits a tenth harder until the expedition ends." },
-    tonic = { word = "Tonic", icon = "inv_potion_114", tip = "Every card has a tenth more health until the expedition ends." },
-    whetstone = { word = "Whetstone", icon = "inv_stone_sharpeningstone_01", tip = "Every card with a weapon hits 15% harder until the expedition ends." },
+    bandage = { word = "Bandage", icon = "inv_misc_bandage_01", art = "micro_supply_bandage", tint = { 0.92, 0.87, 0.76 }, tip = "The card hurt worst is whole again. One that fell stands up at half." },
+    salve = { word = "Salve", icon = "inv_firstaid_healingsalve", art = "micro_supply_salve", tint = { 0.52, 0.86, 0.58 }, tip = "Every card still standing gets a quarter of its health back." },
+    elixir = { word = "Elixir", icon = "inv_potion_54", art = "micro_supply_elixir", tint = { 0.96, 0.52, 0.46 }, tip = "Every card hits a tenth harder until the expedition ends." },
+    tonic = { word = "Tonic", icon = "inv_potion_114", art = "micro_supply_tonic", tint = { 0.50, 0.76, 1.00 }, tip = "Every card has a tenth more health until the expedition ends." },
+    whetstone = { word = "Whetstone", icon = "inv_stone_sharpeningstone_01", art = "micro_supply_whetstone", tint = { 0.76, 0.80, 0.88 }, tip = "Every card with a weapon hits 15% harder until the expedition ends." },
 }
+-- EACH IN A PICTURE OF OUR OWN (0.1.1266; `AR.SUPPLY_ART = nil`: the game's
+-- item pictures, as since 0.1.1100). The player, of the first mission
+-- played, with a picture of the three supplies on the report: "i think i'd
+-- rather use your icons or have some generated for these options". Five
+-- drawn as the addon's other marks are (dist/icons.py `supply_*`: a roll
+-- of bandage, a jar, a cone flask half full, a bottle with a plus, a stone
+-- with a spark), each in a colour of its own. The drawings and the
+-- colours: Claude's. `d`: a supply of AR.SUPPLY, or nothing.
+AR.SUPPLY_ART = true
+function AR.SupplyPic(tex, d)
+    if type(tex) ~= "table" or type(d) ~= "table" then return false end
+    if AR.SUPPLY_ART and str(d.art) then
+        local c = type(d.tint) == "table" and d.tint or T.text
+        tex:SetTexture(AR.Art() .. d.art .. ".tga")
+        tex:SetTexCoord(0, 1, 0, 1)
+        tex:SetVertexColor(c[1], c[2], c[3], 1)
+        return true
+    end
+    if not str(d.icon) then return false end
+    tex:SetTexture("Interface\\Icons\\" .. d.icon)
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tex:SetVertexColor(1, 1, 1, 1)
+    return true
+end
 -- The mission under way, kept with the deck: { zi = the zone, step = the
 -- fight that is next (past the zone's `lv`: its boss), deep = zones pressed
 -- on, hp = { [card] = the share of its health left; none: whole }, boon =
@@ -26976,6 +27110,73 @@ function AR.RunPips(cards, keep)
         out.sr[i] = card.sr == nil and false or card.sr
     end
     return out
+end
+-- A MISSION'S FIGHT TAKES NOBODY OFF THE BOARD (0.1.1266; `AR.RUN_STAY =
+-- nil`: as before). The player, of a mission's first fight won, with a
+-- picture of an empty board ("0 of 5") and the mission at "2 of 5": "i'm
+-- not sure what happened after i selected the Salve, the board cleared".
+-- READ, and then seen in the saved file (the board empty, the mission on,
+-- all five of the party marked as resting, each with a pip or two): a
+-- fight's settling (AR.Settle) takes a pip off each card and unseats
+-- whoever has none left; on a mission the pips are put back right after
+-- (AR.RunPips: its toll is paid as a zone begins), but the SEATS were not.
+-- So a card that went into a mission's fight with one pip or none left
+-- the board after it, a mission lets nobody be seated (AR.Locked), and
+-- the supply chosen next was given to the cards on the board: nobody.
+-- Never seen in a test, whose cards all had two pips. NOW the board (who
+-- stands, each one's row, who of the party rests) is kept through the
+-- settling as the pips are. AND A MISSION LEFT SO IS MENDED as the table
+-- is laid (AR.RunMend): a card of the party that is up, marked as
+-- resting, that the mission has a health for (so it fought in it) stands
+-- again in its seat and row. A supply taken while the board was empty is
+-- not given again (which one is not on record). Counted in
+-- `MinimalUIDB.arenarunmend`.
+AR.RUN_STAY = true
+function AR.RunSeats(a, keep)
+    if type(a) ~= "table" or type(a.party) ~= "table" or type(a.back) ~= "table" then return nil end
+    local _, t = AR.TeamAt(a)
+    if keep then
+        a.party = {}
+        for i, u in ipairs(keep.p) do a.party[i] = u end
+        for u in pairs(a.back) do a.back[u] = nil end
+        for u in pairs(keep.b) do a.back[u] = true end
+        for u in pairs(t.r) do
+            if not keep.r[u] then t.r[u] = nil end
+        end
+        return keep
+    end
+    local out = { p = {}, b = {}, r = {} }
+    for i, u in ipairs(a.party) do out.p[i] = u end
+    for u in pairs(a.back) do out.b[u] = true end
+    for u in pairs(t.r) do out.r[u] = true end
+    return out
+end
+-- How many were put back.
+function AR.RunMend(a)
+    local run = AR.OnRun(a)
+    if not run or type(run.hp) ~= "table" or type(a.party) ~= "table" or type(a.back) ~= "table" then return 0 end
+    local _, t = AR.TeamAt(a)
+    local on, n = {}, 0
+    for _, u in ipairs(a.party) do on[u] = true end
+    for _, u in ipairs(t.p) do
+        if not on[u] and t.r[u] and run.hp[u] ~= nil and #a.party < AR.PARTY and AR.Find(a, u) then
+            a.party[#a.party + 1], on[u], t.r[u] = u, true, nil
+            a.back[u] = t.b[u] and true or nil
+            n = n + 1
+        end
+    end
+    if n > 0 then
+        local order, placed = {}, {}
+        for _, u in ipairs(t.p) do
+            if on[u] and not placed[u] then order[#order + 1], placed[u] = u, true end
+        end
+        for _, u in ipairs(a.party) do
+            if not placed[u] then order[#order + 1], placed[u] = u, true end
+        end
+        for i, u in ipairs(order) do a.party[i] = u end
+        if MinimalUIDB then MinimalUIDB.arenarunmend = (plain(MinimalUIDB.arenarunmend) and MinimalUIDB.arenarunmend or 0) + n end
+    end
+    return n
 end
 -- A weapon won: one of those the deck knows, as a kill used to give one,
 -- one power better for every zone pressed on, and AT STAKE (`run`) until
@@ -27320,12 +27521,12 @@ function AR.RunBox(want)
         b:Hide()
         return
     end
-    local function set(n, label, tip, primary, icon)
+    local function set(n, label, tip, primary, d)
         local p = b.opt[n]
         p:SetShown(label ~= nil)
-        p.pic:SetShown(label ~= nil and str(icon) and true or false)
+        p.pic:SetShown(label ~= nil and type(d) == "table" and (str(d.icon) or str(d.art)) and true or false)
         if not label then return end
-        if str(icon) then p.pic:SetTexture("Interface\\Icons\\" .. icon) end
+        AR.SupplyPic(p.pic, d)
         p.tip, p.primary = tip, primary and true or nil
         p:SetLabel(label)
         p:Repaint()
@@ -27344,7 +27545,7 @@ function AR.RunBox(want)
         b.note:SetText("")
         for n = 1, 3 do
             local d = type(run.pick) == "table" and AR.SUPPLY[run.pick[n] or ""] or nil
-            set(n, d and d.word or nil, d and d.tip or nil, nil, d and d.icon or nil)
+            set(n, d and d.word or nil, d and d.tip or nil, nil, d)
         end
     end
     b:Show()

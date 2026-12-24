@@ -554,6 +554,24 @@ def icons():
     drop = [(12, 3.8), (16.6, 11.2), (17.4, 14.6), (15.6, 18.2), (12, 19.8), (8.4, 18.2), (6.6, 14.6), (7.4, 11.2)]
     I['school_venom'] = Icon().poly(drop).line(drop, w=2.4, close=True)
     I['school_hex'] = Icon().arc(12, 15.9, 8.9, 26, 154, w=2.0).arc(12, 8.1, 8.9, 206, 334, w=2.0).dot(12, 12, 2.7)
+    # Curios' supplies on a mission (asked for in the place of the game's item
+    # pictures): a roll of bandage with its loose end, a jar of salve, an
+    # elixir in a cone flask half full, a tonic in a tall bottle with a plus,
+    # a whetstone with a spark off its corner.
+    I['supply_bandage'] = (Icon().ring(10.2, 10.6, 5.4, w=2.4).dot(10.2, 10.6, 1.7)
+                           .line([(10.2, 16.0), (19.4, 16.0), (19.4, 19.4)], w=2.4))
+    I['supply_salve'] = (Icon().box(5.4, 9.6, 18.6, 19.8, rad=2.6, w=2.3)
+                         .line([(5.6, 6.0), (18.4, 6.0)], w=3.0).line([(8.6, 14.7), (15.4, 14.7)], w=2.0))
+    cone = [(10.1, 4.9), (10.1, 9.4), (5.2, 18.9), (18.8, 18.9), (13.9, 9.4), (13.9, 4.9)]
+    I['supply_elixir'] = (Icon().line(cone, w=2.2).line([(8.5, 4.7), (15.5, 4.7)], w=2.2)
+                          .poly([(7.6, 14.2), (16.4, 14.2), (18.8, 18.9), (5.2, 18.9)]))
+    I['supply_tonic'] = (Icon().box(7.0, 9.6, 17.0, 20.0, rad=2.4, w=2.2)
+                         .line([(10.3, 9.0), (10.3, 6.0)], w=2.0).line([(13.7, 9.0), (13.7, 6.0)], w=2.0)
+                         .line([(9.2, 4.9), (14.8, 4.9)], w=2.4)
+                         .line([(12, 12.4), (12, 17.2)], w=1.9).line([(9.6, 14.8), (14.4, 14.8)], w=1.9))
+    stone = [(4.6, 15.0), (14.4, 7.4), (18.6, 12.0), (8.8, 19.6)]
+    I['supply_whetstone'] = (Icon().poly(stone).line(stone, w=1.6, close=True)
+                             .line([(18.0, 3.8), (18.0, 7.4)], w=1.5).line([(16.2, 5.6), (19.8, 5.6)], w=1.5))
     return I
 
 
