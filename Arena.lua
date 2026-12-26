@@ -15882,6 +15882,7 @@ function AR:PlanDelete(id)
     local key = "drop" .. tostring(id)
     if S.sharedArmed ~= key then
         S.sharedArmed = key
+        pcall(AR.PlanArmPaint)
         win.line:SetText(AR.PlanDropWords(a, p) .. " Again to confirm.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("pick")
@@ -15918,13 +15919,17 @@ function AR:PlanAllAsk(id)
     local key = "all" .. tostring(id)
     if n == 0 then
         S.sharedArmed = nil
+        S.planNone = id
         win.line:SetText("No card to add " .. tostring(p.n) .. " to.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
+        pcall(AR.PlanArmPaint)
         return false
     end
     if S.sharedArmed ~= key then
         S.sharedArmed = key
+        S.planAllN = n
+        pcall(AR.PlanArmPaint)
         win.line:SetText("Adds " .. tostring(p.n) .. " to the top of " .. n .. (n == 1 and " card" or " cards") .. ". Again to confirm.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("pick")
@@ -15938,6 +15943,40 @@ function AR:PlanAllAsk(id)
     win.line:SetText(tostring(p.n) .. " added to " .. n .. (n == 1 and " card" or " cards") .. ".")
     win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     return true, n
+end
+-- THE QUESTION IS ON THE PILL ITSELF (0.1.1275; `AR.PLAN_SURE = nil`: in
+-- the line under the table alone, as before). SEEN on 0.1.1274: "the
+-- confirmation shows up in the footer and is not noticeable at all. let's
+-- do the same thing we do for everything else and have the button change
+-- instead, please". As the plus of a stat does (AR.PointArm): the first
+-- click turns "Add to all" into "Add to 12?" (the number of cards it goes
+-- to), lit; a second click does it; moving off the pill takes the
+-- question back. With no card to add it to the pill says "None" until
+-- the mouse leaves it. The pill never gets narrower while it asks, so
+-- the mouse stays on it. The line under the table says what it said.
+-- CLAUDE'S: the words on the pill, and that "Delete" beside it asks the
+-- same way ("Sure?"); the x on a plan's row is a picture and asks in the
+-- line as before.
+AR.PLAN_SURE = true
+function AR.PlanArmPaint()
+    local P = win and win.rail and win.rail.plans
+    if not (AR.PLAN_SURE and P and P.drop) then return false end
+    local id = S.planEdit ~= nil and tostring(S.planEdit) or nil
+    local key = id and S.sharedArmed or nil
+    local function set(b, word, lit)
+        if not b then return end
+        if b.said ~= word then
+            local okW, w = pcall(b.GetWidth, b)
+            b:SetLabel(word, (lit and okW and plain(w)) and w or nil)
+            b.said = word
+        end
+        b.primary = lit or nil
+        if b.Repaint then b:Repaint() end
+    end
+    local drop, all = id ~= nil and key == "drop" .. id, id ~= nil and key == "all" .. id
+    set(P.drop, drop and "Sure?" or "Delete", drop)
+    set(P.all, all and ("Add to " .. tostring(S.planAllN) .. "?") or ((id and S.planNone == S.planEdit) and "None" or "Add to all"), all)
+    return drop or all
 end
 -- A star: gold on a default plan, dim on another.
 function AR.PlanStarMake(host, click)
@@ -15996,6 +16035,17 @@ function AR.PlanEditMake(R)
             r.def = AR.PlanStarMake(r, function() if r.id ~= nil then AR:PlanDefaultClick(r.id) end end)
             r.def:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -23, 3)
         end
+    end
+    -- (0.1.1275, AR.PLAN_SURE: moving off a pill that asks takes its question back)
+    for kind, b in pairs({ drop = P.drop, all = P.all }) do
+        local leave = b:GetScript("OnLeave")
+        b:SetScript("OnLeave", function(self)
+            if leave then leave(self) end
+            if not AR.PLAN_SURE then return end
+            if S.planEdit ~= nil and S.sharedArmed == kind .. tostring(S.planEdit) then S.sharedArmed = nil end
+            if kind == "all" then S.planNone = nil end
+            pcall(AR.PlanArmPaint)
+        end)
     end
     for _, r in ipairs(P.rows) do
         r.del = AR.RuleX(r, function() if r.id ~= nil then AR:PlanDelete(r.id) end end)
@@ -16069,6 +16119,7 @@ function AR.PlanSync(R)
             P.def:SetShown(on)
             if on then P.def.paint(type(plan) == "table" and plan.df == 1, false) end
         end
+        pcall(AR.PlanArmPaint)
     end
     return e ~= nil
 end

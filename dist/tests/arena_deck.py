@@ -439,6 +439,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('FAR_WORD = AR.FAR_WORD; AR.FAR_WORD = nil')
     # (and no saved plan is a default, none is added to every card: 0.1.1274, section 193)
     r.execute('PLAN_ALL = AR.PLAN_ALL; AR.PLAN_ALL = nil')
+    # (and a plan's pills ask in the line under the table alone: on the pill itself since 0.1.1275, section 194)
+    r.execute('PLAN_SURE = AR.PLAN_SURE; AR.PLAN_SURE = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -18940,6 +18942,64 @@ check('193f "Add to all" is asked twice: the first click says how many cards and
       and pde('ask[6]') == '%s added to 2 cards.' % pde('u1.n') and pde('ask[11]') == 'No card to add %s to.' % pde('u1.n')
       and pde('ask[13]') == 'Adds %s to the top of 1 card. Again to confirm.' % pde('u1.n') and pde('ask[14]') == '%s added to 1 card.' % pde('u1.n') and pde('shut[5]') is True and pde('shut[6]') is True,
       ([pde('ask[%d]' % i) for i in range(1, 15)], pde('shut[5]'), pde('shut[6]')))
+
+# 194. THE QUESTION IS ON THE PILL ITSELF (0.1.1275). SEEN on 0.1.1274: "the confirmation shows up in the footer and is not noticeable at all. let's do the same thing we do for everything else and have the button change instead, please".
+ps = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+pse, psx = ps.eval, ps.execute
+psx(r"""
+AR.SHARED = SHARED; AR.RULE_FILL = RULE_FILL; AR.PLAN_ALL = PLAN_ALL
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); S = AR.State; R = win.rail
+a.deck = {}; a.party = {}; a.back = {}; a.shared = {}; a.sid = nil
+u1 = AR.SharedBlank(a); u2 = AR.SharedBlank(a)
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+for _, b in ipairs(R.btns) do if b.key == "plans" then b.scripts.OnClick(b) end end
+P = R.plans; AR:Refresh(); r1 = P.rows[1]; r1.scripts.OnClick(r1)
+A, D = P.all, P.drop
+function leave(b) b.scripts.OnLeave(b) end
+-- (without the switch: the pills keep their words)
+A.onClick(); D.onClick()
+off = { AR.PLAN_SURE == nil and PLAN_SURE == true, A.label, D.label, A.primary == nil and D.primary == nil, S.sharedArmed ~= nil, AR.PlanArmPaint() == false }
+leave(D); off[7] = S.sharedArmed ~= nil; S.sharedArmed = nil
+AR.PLAN_SURE = PLAN_SURE
+for _, b in ipairs({ A, D }) do b.SetLabel = function(self, l, minW) self.label = l; self.asked = minW or "none" end end
+-- (the first click: the pill asks, with the number, lit, no narrower; the line says what it said; nothing added)
+A.w = 77; A.onClick()
+one = { A.label, A.primary == true, A.asked == 77, win.line.text, k1.r == nil, D.label, D.primary == nil }
+-- (moving off takes the question back; then it asks anew)
+leave(A); back = { A.label, A.primary == nil, S.sharedArmed == nil, k1.r == nil and A.asked == "none" }
+A.onClick(); back[5] = A.label; back[6] = k1.r == nil
+-- (the second click does it)
+A.onClick(); done = { A.label, A.primary == nil, AR.PlanOn(a, k1, u1.id) and AR.PlanOn(a, k2, u1.id), win.line.text }
+-- (no card left: "None" until the mouse leaves)
+A.onClick(); none = { A.label, A.primary == nil, S.sharedArmed == nil }
+-- (and it is that plan's word alone: another plan opened says "Add to all")
+P.back.onClick(); r2 = P.rows[2]; r2.scripts.OnClick(r2); none[6] = S.planEdit == u2.id and A.label; P.back.onClick(); r1.scripts.OnClick(r1); none[7] = A.label
+leave(A); none[4] = A.label
+-- (one card)
+k3 = AR.Add(a, { id = 103 }, true); A.onClick(); none[5] = A.label; leave(A)
+-- (Delete beside it: "Sure?", taken back by moving off, done at the second click)
+nsh = #a.shared; D.w = 61; D.onClick()
+del = { D.label, D.primary == true, D.asked == 61, A.label, #a.shared == nsh, win.line.text:match("Again to confirm%.$") ~= nil }
+leave(D); del[7] = D.label; del[8] = D.primary == nil; del[9] = S.sharedArmed == nil; del[10] = #a.shared == nsh
+-- (one asked, then the other: only the other asks)
+D.onClick(); A.onClick(); del[11] = D.label; del[12] = A.label; del[13] = D.primary == nil and A.primary == true; leave(A)
+-- (a question left when the plan is shut is gone when one is opened again)
+D.onClick(); P.back.onClick(); r1.scripts.OnClick(r1); del[14] = D.label; del[15] = D.primary == nil
+D.onClick(); D.onClick(); del[16] = #a.shared == nsh - 1 and S.planEdit == nil
+r1 = P.rows[1]; r1.scripts.OnClick(r1); del[17] = D.label; del[18] = A.label
+""")
+check('194a the switch (AR.PLAN_SURE), put away for the older checks: without it the pills keep their words and a question stays when the mouse leaves',
+      pse('off[1]') is True and pse('off[2]') == 'Add to all' and pse('off[3]') == 'Delete' and [pse('off[%d]' % i) for i in (4, 5, 6, 7)] == [True] * 4, [pse('off[%d]' % i) for i in range(1, 8)])
+check('194b "ADD TO ALL" ASKS ON THE PILL: the first click turns it into "Add to 2?", lit and no narrower, nothing added, the line saying what it said; moving off takes the question back and it asks anew; the second click adds and the pill is as it was; with no card left it says "None" until the mouse leaves; "Add to 1?" for one',
+      pse('one[1]') == 'Add to 2?' and [pse('one[%d]' % i) for i in (2, 3, 5, 7)] == [True] * 4 and pse('one[4]').endswith('Again to confirm.') and pse('one[6]') == 'Delete'
+      and pse('back[1]') == 'Add to all' and [pse('back[%d]' % i) for i in (2, 3, 4, 6)] == [True] * 4 and pse('back[5]') == 'Add to 2?'
+      and pse('done[1]') == 'Add to all' and pse('done[2]') is True and pse('done[3]') is True and pse('done[4]').endswith('added to 2 cards.')
+      and pse('none[1]') == 'None' and pse('none[2]') is True and pse('none[3]') is True and pse('none[4]') == 'Add to all' and pse('none[5]') == 'Add to 1?' and pse('none[6]') == 'Add to all' and pse('none[7]') == 'None',
+      ([pse('one[%d]' % i) for i in range(1, 8)], [pse('back[%d]' % i) for i in range(1, 7)], [pse('done[%d]' % i) for i in range(1, 5)], [pse('none[%d]' % i) for i in range(1, 8)]))
+check('194c "DELETE" BESIDE IT ASKS THE SAME WAY: "Sure?", lit and no narrower, the plan still there; moving off takes it back; one pill asked and then the other, only the other asks; a question left as the plan is shut is gone when one is opened; the second click deletes',
+      pse('del[1]') == 'Sure?' and [pse('del[%d]' % i) for i in (2, 3, 5, 6, 8, 9, 10, 13, 15, 16)] == [True] * 10 and pse('del[4]') == 'Add to all' and pse('del[7]') == 'Delete'
+      and pse('del[11]') == 'Delete' and pse('del[12]') == 'Add to 1?' and pse('del[14]') == 'Delete' and pse('del[17]') == 'Delete' and pse('del[18]') == 'Add to all',
+      [pse('del[%d]' % i) for i in range(1, 19)])
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
