@@ -3934,6 +3934,91 @@ function AR.SharedName(a, id, typed)
     p.n = s
     return true, s
 end
+-- A SAVED PLAN AS A DEFAULT, AND A PLAN ADDED TO EVERY CARD (0.1.1274;
+-- `AR.PLAN_ALL = nil`: neither, no star, no pill). The player: "let's add
+-- some functionality around setting global plans as "default", and the
+-- ability to add a global plan to all cards that aren't already using it.
+-- how to add it to a specific position in the card's strategy is
+-- something we can figure out together i reckon". READ in the player's
+-- deck first: one saved plan, a line on 18 of 30 cards, the FIRST line on
+-- all 18, every card trying abilities first (where a plan's place only
+-- counts against lines of its own kind). Asked "What should marking a
+-- saved plan as "default" do?": "New cards start with it"; asked where an
+-- added plan goes: "Top, always".
+--   DEFAULT (`plan.df = 1`; a star on its row and beside "Delete" while
+--   it is open): every card that comes into the deck (AR.Add) starts with
+--   it as its first line, before the lines it starts out with, which are
+--   WRITTEN as its own then (`card.r`); the ability a card is found with
+--   is drawn after that and gets its line at the list's end
+--   (AR.GiftRoll, as AR.AbilGive does). Taking the star off changes no
+--   card. Several plans may have it: they stand in the Plans list's
+--   order (Claude's).
+--   ADD TO ALL (a pill while a plan is open, asked twice): the plan
+--   becomes the first line of every card that does not fight by it yet:
+--   not set to it, not with it as a line, its own or through another
+--   plan. LEFT OUT, Claude's: a card set to another saved plan (the line
+--   would go into that plan, for every card set to it) and a card whose
+--   list is full.
+AR.PLAN_ALL = true
+function AR.PlanDefault(a, id, on)
+    local p = AR.SharedFind(a, id)
+    if not (AR.PLAN_ALL and p) then return nil end
+    if on == nil then on = p.df ~= 1 end
+    p.df = on and 1 or nil
+    return p.df == 1
+end
+function AR.PlanDefaults(a)
+    local out = {}
+    if not AR.PLAN_ALL then return out end
+    for _, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
+        if type(p) == "table" and p.df == 1 and type(p.r) == "table" then out[#out + 1] = p.id end
+    end
+    return out
+end
+-- Does a card fight by plan `id`, any way.
+function AR.PlanOn(a, card, id)
+    if type(card) ~= "table" then return false end
+    local host = AR.SharedOf(card, a)
+    if host then return host.id == id or AR.CallReaches(a, host.id, id) end
+    for _, r in ipairs(type(card.r) == "table" and card.r or {}) do
+        local to = AR.CallOf(r)
+        if to and (to == id or AR.CallReaches(a, to, id)) then return true end
+    end
+    return false
+end
+-- The plan as the card's first line (`dry`: only whether it would be).
+-- True, or nothing and why not.
+function AR.PlanAddTo(a, card, id, dry)
+    if not (AR.PLAN_ALL and AR.CALLS and AR.SHARED) or type(card) ~= "table" then return nil end
+    if not AR.SharedFind(a, id) then return nil, "gone" end
+    if AR.SharedOf(card, a) then return nil, "set" end
+    if AR.PlanOn(a, card, id) then return nil, "has" end
+    local f = AR.OfCard(card, 1)
+    if not f then return nil, "none" end
+    local list = AR.RuleList(card, f)
+    if #list >= AR.RULE_MOST then return nil, "full" end
+    if dry then return true end
+    table.insert(list, 1, { d = "plan", p = id, c = {} })
+    AR.RuleWrite(card, f, list)
+    return true
+end
+-- To every card it can be added to. How many (`dry`: would be).
+function AR.PlanToAll(a, id, dry)
+    local n = 0
+    for _, c in ipairs(type(a) == "table" and type(a.deck) == "table" and a.deck or {}) do
+        if AR.PlanAddTo(a, c, id, dry) then n = n + 1 end
+    end
+    return n
+end
+-- A card new to the deck: the default plans, the first of them on top.
+function AR.PlanStart(a, card)
+    local ids = AR.PlanDefaults(a)
+    local n = 0
+    for i = #ids, 1, -1 do
+        if AR.PlanAddTo(a, card, ids[i]) then n = n + 1 end
+    end
+    return n
+end
 -- A list for the marks (never reached, no turn left, no condition): a line
 -- the card cannot do is nothing there, its place kept.
 function AR.RuleLive(list)
@@ -6611,6 +6696,16 @@ function AR.GiftRoll(card, roll)
         local d = AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)]
         if d and not AR.Has(f, d) then
             card.gift = d
+            -- (a card with lines of its own, as one that began with a
+            -- default plan has: the ability gets its line, AR.PLAN_ALL,
+            -- as one put on a card does in AR.AbilGive)
+            if AR.PLAN_ALL and type(card.r) == "table" and not AR.ABIL[d].always then
+                local has = false
+                for n = 1, #card.r do
+                    if type(card.r[n]) == "table" and card.r[n].d == d then has = true end
+                end
+                if not has then card.r[#card.r + 1] = AR.RuleFor(d) end
+            end
             return d
         end
     end
@@ -6650,6 +6745,8 @@ function AR.Add(a, spec, given)
     a.deck[#a.deck + 1] = card
     if not given then a.found = a.found + 1 end
     if AR.UNSEEN then card.new = true end
+    -- (the default plans, its first lines: AR.PLAN_ALL)
+    if AR.PLAN_ALL then pcall(AR.PlanStart, a, card) end
     return card
 end
 -- In the party or out of it. Returns "in", "out", or nil and why not
@@ -15696,6 +15793,10 @@ function AR.PlansFill(R)
             local lines = AR.CallUsers(a, sp.id, all and "plans" or nil)
             r.sub:SetText(#sp.r .. (#sp.r == 1 and " line" or " lines") .. (lines > 0 and ("  ·  in " .. lines .. (lines == 1 and " plan" or " plans")) or ""))
             if r.del then r.del:Show() end
+            if r.def then
+                r.def:SetShown(AR.PLAN_ALL ~= nil)
+                r.def.paint(AR.PLAN_ALL and sp.df == 1, false)
+            end
             r.edge(T.accent[1], T.accent[2], T.accent[3], now == sp and 1 or 0)
             r.tip = AR.PlanTip(sp)
             r:Show()
@@ -15764,7 +15865,7 @@ function AR.PlanFreshDrop(keep)
     S.planFresh = nil
     local a = AR.Bank()
     local p, k = AR.SharedFind(a, id)
-    if not p or p.n ~= S.planFreshName or p.ro == 1 or #p.r ~= 1 or AR.RuleKey(p.r[1]) ~= AR.RuleKey({ d = "strike", to = "weak" })
+    if not p or p.n ~= S.planFreshName or p.ro == 1 or p.df == 1 or #p.r ~= 1 or AR.RuleKey(p.r[1]) ~= AR.RuleKey({ d = "strike", to = "weak" })
         or AR.SharedUsers(a, id) > 0 or AR.CallUsers(a, id) > 0 then return false end
     table.remove(a.shared, k)
     return true
@@ -15795,6 +15896,72 @@ function AR:PlanDelete(id)
     self:Refresh()
     return true
 end
+-- THE STAR AND "ADD TO ALL" (0.1.1274; AR.PLAN_ALL). The star: a click
+-- makes the plan a default or takes that off, at once (nothing is lost
+-- either way). "Add to all": asked twice, as "Delete" is, the first click
+-- saying how many cards it goes to.
+function AR:PlanDefaultClick(id)
+    local a = AR.Bank()
+    local on
+    if a then on = AR.PlanDefault(a, id) end
+    if on == nil then return nil end
+    S.sharedArmed = nil
+    AR.Sound("pick")
+    self:Refresh()
+    return on
+end
+function AR:PlanAllAsk(id)
+    local a = AR.Bank()
+    local p = a and AR.SharedFind(a, id) or nil
+    if not (AR.PLAN_ALL and p) or not mayRule() then return false end
+    local n = AR.PlanToAll(a, id, true)
+    local key = "all" .. tostring(id)
+    if n == 0 then
+        S.sharedArmed = nil
+        win.line:SetText("No card to add " .. tostring(p.n) .. " to.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("no")
+        return false
+    end
+    if S.sharedArmed ~= key then
+        S.sharedArmed = key
+        win.line:SetText("Adds " .. tostring(p.n) .. " to the top of " .. n .. (n == 1 and " card" or " cards") .. ". Again to confirm.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("pick")
+        return "ask"
+    end
+    S.sharedArmed = nil
+    n = AR.PlanToAll(a, id)
+    GameTooltip:Hide()
+    AR.Sound("seat")
+    self:Refresh()
+    win.line:SetText(tostring(p.n) .. " added to " .. n .. (n == 1 and " card" or " cards") .. ".")
+    win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+    return true, n
+end
+-- A star: gold on a default plan, dim on another.
+function AR.PlanStarMake(host, click)
+    local b = CreateFrame("Button", nil, host)
+    b:SetSize(16, 16)
+    b:SetFrameLevel(host:GetFrameLevel() + 4)
+    b.icon = b:CreateTexture(nil, "OVERLAY")
+    b.icon:SetSize(AR.Dz("icon", 10), AR.Dz("icon", 10))
+    b.icon:SetPoint("CENTER")
+    b.icon:SetTexture(AR.Art() .. "micro_star.tga")
+    function b.paint(on, over)
+        b.on = on and true or false
+        local c = b.on and GOLD or (over and T.text or T.textDim)
+        b.icon:SetVertexColor(c[1], c[2], c[3], (b.on or over) and 1 or 0.5)
+    end
+    b:SetScript("OnEnter", function(self)
+        self.paint(self.on, true)
+        AR.ShowTip(self, { { self.on and "Default" or "Make default", T.text[1], T.text[2], T.text[3] }, { "New cards start with it", T.textDim[1], T.textDim[2], T.textDim[3] } })
+    end)
+    b:SetScript("OnLeave", function(self) self.paint(self.on, false) GameTooltip:Hide() end)
+    b:SetScript("OnClick", click)
+    b.paint(false, false)
+    return b
+end
 -- The list's two pills, in its heading's right: "+" (a new plan) with the
 -- list up, "Back" with a plan open.
 function AR.PlanEditMake(R)
@@ -15816,6 +15983,20 @@ function AR.PlanEditMake(R)
     P.drop:SetPoint("RIGHT", P.back, "LEFT", -4, 0)
     P.drop:SetFrameLevel(P:GetFrameLevel() + 2)
     P.drop:Hide()
+    -- (0.1.1274: the open plan to every card, and its star; AR.PLAN_ALL)
+    if AR.PLAN_ALL then
+        P.all = ns.Pill(P, "Add to all", function() if S.planEdit ~= nil then AR:PlanAllAsk(S.planEdit) end end, { h = 16, pad = 10, minW = 0, font = 9 })
+        P.all:SetPoint("RIGHT", P.drop, "LEFT", -4, 0)
+        P.all:SetFrameLevel(P:GetFrameLevel() + 2)
+        P.all:Hide()
+        P.def = AR.PlanStarMake(P, function() if S.planEdit ~= nil then AR:PlanDefaultClick(S.planEdit) end end)
+        P.def:SetPoint("RIGHT", P.all, "LEFT", -4, 0)
+        P.def:Hide()
+        for _, r in ipairs(P.rows) do
+            r.def = AR.PlanStarMake(r, function() if r.id ~= nil then AR:PlanDefaultClick(r.id) end end)
+            r.def:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -23, 3)
+        end
+    end
     for _, r in ipairs(P.rows) do
         r.del = AR.RuleX(r, function() if r.id ~= nil then AR:PlanDelete(r.id) end end)
         r.del:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 3)
@@ -15882,6 +16063,12 @@ function AR.PlanSync(R)
         P.new:SetShown(not e)
         P.back:SetShown(e ~= nil)
         if P.drop then P.drop:SetShown(e ~= nil) end
+        if P.all then
+            local on = e ~= nil and AR.PLAN_ALL ~= nil
+            P.all:SetShown(on)
+            P.def:SetShown(on)
+            if on then P.def.paint(type(plan) == "table" and plan.df == 1, false) end
+        end
     end
     return e ~= nil
 end

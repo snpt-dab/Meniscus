@@ -437,6 +437,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('POINT_AGAIN = AR.POINT_AGAIN; AR.POINT_AGAIN = nil')
     # (and a zone's furthest fight reads "Fight 2 of 5": "Reached 2 of 5", since 0.1.1273, is section 192)
     r.execute('FAR_WORD = AR.FAR_WORD; AR.FAR_WORD = nil')
+    # (and no saved plan is a default, none is added to every card: 0.1.1274, section 193)
+    r.execute('PLAN_ALL = AR.PLAN_ALL; AR.PLAN_ALL = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -18818,6 +18820,126 @@ for i, l in enumerate(src192[:made]):
     code = l.split('--')[0]
     if not has and re192.search(r'(^|[^.A-Za-z_0-9"])S[.\[]', code): bad192.append(i + 1)
 check('192c above where Arena.lua makes the table\'s state, no function asks for it by its bare name without taking it from AR first', bad192 == [] and made > 5000, (bad192[:6], made))
+
+# 193. A SAVED PLAN AS A DEFAULT, AND A PLAN ADDED TO EVERY CARD (0.1.1274). The player: "let's add some functionality around setting global plans as "default", and the ability to add a global plan to all cards that aren't already using it"; asked what a default does: "New cards start with it"; asked where an added plan goes: "Top, always".
+pd0 = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+pd0.execute(r"""
+AR.SHARED = SHARED; AR.RULE_FILL = RULE_FILL; AR.GIFT = GIFT
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); S = AR.State; R = win.rail
+a.deck = {}; a.party = {}; a.back = {}; a.shared = nil
+for _, b in ipairs(R.btns) do if b.key == "plans" then b.scripts.OnClick(b) end end
+P = R.plans; p1 = AR.SharedBlank(a); p1.df = 1; AR:Refresh()
+n0 = AR.Add(a, { id = 103 }, true)
+off = { AR.PLAN_ALL == nil and PLAN_ALL == true, AR.PlanDefault(a, p1.id) == nil, p1.df == 1, n0.r == nil, AR.PlanAddTo(a, n0, p1.id) == nil, n0.r == nil, AR.PlanToAll(a, p1.id) == 0, #AR.PlanDefaults(a) == 0,
+  P.all == nil, P.def == nil, P.rows[1].def == nil, P.rows[1].shown == true, AR:PlanAllAsk(p1.id) == false }
+""")
+check('193a the switch (AR.PLAN_ALL), put away for the older checks: without it a plan marked default gives a new card nothing, nothing is added to any card, and the Plans list has no star and no pill',
+      [pd0.eval('off[%d]' % i) for i in range(1, 14)] == [True] * 13, [pd0.eval('off[%d]' % i) for i in range(1, 14)])
+pd = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+pde, pdx = pd.eval, pd.execute
+pdx(r"""
+AR.SHARED = SHARED; AR.RULE_FILL = RULE_FILL; AR.GIFT = GIFT; AR.PLAN_ALL = PLAN_ALL
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); S = AR.State; R = win.rail
+a.deck = {}; a.party = {}; a.back = {}; a.shared = nil
+function F(c) return AR.OfCard(c, 1) end
+function say(list) local t = {} for i, r in ipairs(list or {}) do t[i] = r.d == "plan" and ("plan" .. r.p) or r.d end return table.concat(t, ",") end
+p1 = AR.SharedBlank(a); p2 = AR.SharedBlank(a); p3 = AR.SharedBlank(a)
+p2.r = { { d = "strike", to = "strong" } }
+-- (the mark: on, off, by its own word; a plan not there)
+mark = { AR.PlanDefault(a, p1.id) == true, p1.df == 1, p2.df == 1, #AR.PlanDefaults(a) == 1 and AR.PlanDefaults(a)[1] == p1.id, AR.PlanDefault(a, p1.id) == false, p1.df == nil, #AR.PlanDefaults(a) == 0,
+  AR.PlanDefault(a, p1.id, true) == true, AR.PlanDefault(a, p1.id, true) == true, AR.PlanDefault(a, 999) == nil }
+-- (a new card starts with it, first, before the lines it starts out with, written as its own; and fights by it)
+n1 = AR.Add(a, { id = 103 }, true); d1 = say(AR.DefaultRules(F(n1)))
+new = { type(n1.r) == "table", say(AR.RuleList(n1, F(n1))) == "plan" .. p1.id .. (d1 ~= "" and ("," .. d1) or ""), say(n1.r), AR.RulesOf(n1, F(n1))[1].d == "strike", AR.PlanOn(a, n1, p1.id), n1.sp == nil }
+-- (two defaults: in the list's order; one whose star is taken off: no card changes, the next card is without it)
+AR.PlanDefault(a, p2.id, true); n2 = AR.Add(a, { id = 105 }, true); d2 = say(AR.DefaultRules(F(n2)))
+new[7] = say(AR.RuleList(n2, F(n2))) == "plan" .. p1.id .. ",plan" .. p2.id .. (d2 ~= "" and ("," .. d2) or "")
+was1 = say(n1.r); AR.PlanDefault(a, p1.id, false); n3 = AR.Add(a, { id = 103 }, true)
+new[8] = say(n1.r) == was1 and say(n2.r):find("plan" .. p1.id, 1, true) == 1; new[9] = say(AR.RuleList(n3, F(n3))) == "plan" .. p2.id .. (d1 ~= "" and ("," .. d1) or "")
+-- (no default at all: a new card's lines are not written)
+AR.PlanDefault(a, p2.id, false); n4 = AR.Add(a, { id = 103 }, true); new[10] = n4.r == nil
+-- (the ability a card is found with, drawn after: its line at the end; none on a card whose lines are not written)
+gd, gi = nil, nil
+for i, d in ipairs(AR.ABILS) do if not gd and AR.ABIL[d].key and not AR.ABIL[d].always and not AR.Has(F(n3), d) then gd, gi = d, i end end
+function pick() return (gi - 0.5) / #AR.ABILS end
+born = #AR.BornWith(n3)
+g3 = AR.GiftRoll(n3, pick); g4 = AR.GiftRoll(n4, pick)
+gift = { born, tostring(gd), tostring(g3), n3.r[#n3.r].d == g3, say(AR.RuleList(n3, F(n3))), n4.r == nil and g4 == g3 }
+""")
+check('193b DEFAULT: the mark is put on and taken off; a new card starts with the default plan as its first line, before the lines it starts out with, written as its own, and fights by it; two defaults stand in the list\'s order; a star taken off changes no card and the next card is without it; with no default a new card\'s lines are not written',
+      [pde('mark[%d]' % i) for i in range(1, 11)] == [True, True, False] + [True] * 7 and [pde('new[%d]' % i) for i in (1, 2, 4, 5, 6, 7, 8, 9, 10)] == [True] * 9,
+      ([pde('mark[%d]' % i) for i in range(1, 11)], [pde('new[%d]' % i) for i in range(1, 11)], pde('d1'), pde('d2')))
+check('193c the ability a card is found with is drawn after that and gets its line at the list\'s end; a card whose lines are not written gets none',
+      pde('born') == 0 and pde('gd') == pde('g3') and pde('gift[4]') is True and pde('gift[6]') is True, [pde('gift[%d]' % i) for i in range(1, 7)])
+pdx(r"""
+-- ADD TO ALL: seven cards, two of them without the plan
+a.deck = {}; a.shared = {}; a.sid = nil
+q1 = AR.SharedBlank(a); q2 = AR.SharedBlank(a); q3 = AR.SharedBlank(a); q3.r = { { d = "plan", p = q1.id } }
+lack = nil
+o1 = AR.Add(a, { id = 103 }, true)
+for _, d in ipairs(AR.ABILS) do if not lack and AR.ABIL[d].key and not AR.ABIL[d].always and not AR.Has(F(o1), d) then lack = d end end
+o1.r = { { d = "strike", to = "strong" }, { d = lack }, { d = "strike", to = "weak" } }
+o2 = AR.Add(a, { id = 105 }, true); dd2 = say(AR.DefaultRules(F(o2)))
+o3 = AR.Add(a, { id = 103 }, true); o3.r = { { d = "strike", to = "weak" }, { d = "plan", p = q1.id } }
+o4 = AR.Add(a, { id = 103 }, true); o4.r = { { d = "plan", p = q3.id } }
+o5 = AR.Add(a, { id = 103 }, true); o5.sp = q1.id
+o6 = AR.Add(a, { id = 103 }, true); o6.sp = q2.id; o6.r = { { d = "strike", to = "strong" } }
+o7 = AR.Add(a, { id = 103 }, true); o7.r = {}; for i = 1, AR.RULE_MOST do o7.r[i] = { d = "strike", to = "weak" } end
+function snap() return table.concat({ say(o3.r), say(o4.r), tostring(o5.sp), tostring(o5.r), tostring(o6.sp), say(o6.r), #o7.r, say(q2.r), say(q1.r), say(q3.r) }, "|") end
+s0 = snap()
+why = {}; for i, c in ipairs({ o1, o2, o3, o4, o5, o6, o7 }) do local ok, w = AR.PlanAddTo(a, c, q1.id, true); why[i] = tostring(ok) .. ":" .. tostring(w) end
+_, gone = AR.PlanAddTo(a, o1, 999, true)
+dry = AR.PlanToAll(a, q1.id, true); dryLeft = o1.r[1].d == "strike" and o2.r == nil
+did = AR.PlanToAll(a, q1.id)
+all = { dry, did, dryLeft, say(o1.r), say(AR.RuleList(o1, F(o1))), say(AR.RuleList(o2, F(o2))) == "plan" .. q1.id .. (dd2 ~= "" and ("," .. dd2) or ""), type(o2.r) == "table", snap() == s0,
+  AR.PlanToAll(a, q1.id, true), AR.PlanToAll(a, q1.id), o1.r[2].to, AR.RulesOf(o1, F(o1))[1].to, gone, table.concat(why, " "), AR.PlanOn(a, o5, q1.id) and AR.PlanOn(a, o4, q1.id) and AR.PlanOn(a, o3, q1.id) and not AR.PlanOn(a, o6, q1.id) and not AR.PlanOn(a, o7, q1.id) }
+""")
+check('193d ADD TO ALL: the plan becomes the FIRST line of every card that does not fight by it, a card with lines of its own (its lines after it in their order, a line of something it cannot do just now kept) and one whose lines were never written; left as they are: a card with it as a line, one that has it through another plan, one set to it, one set to another saved plan (that plan untouched) and one whose list is full; a second time adds nothing',
+      pde('all[1]') == 2 and pde('all[2]') == 2 and pde('all[3]') is True and pde('all[4]') == 'plan%d,strike,strike,%s' % (pde('q1.id'), pde('lack')) and pde('all[5]') == 'plan%d,strike,strike' % pde('q1.id')
+      and pde('all[6]') is True and pde('all[7]') is True and pde('all[8]') is True and pde('all[9]') == 0 and pde('all[10]') == 0 and pde('all[11]') == 'strong' and pde('all[12]') == 'weak'
+      and pde('all[13]') == 'gone' and pde('all[14]') == 'true:nil true:nil nil:has nil:has nil:set nil:set nil:full' and pde('all[15]') is True,
+      [pde('all[%d]' % i) for i in range(1, 16)])
+pdx(r"""
+-- THE LIST: a star on every row, and with a plan open a star and "Add to all"
+a.deck = {}; a.shared = {}; a.sid = nil; S.planEdit = nil; S.planFresh = nil
+u1 = AR.SharedBlank(a); u2 = AR.SharedBlank(a)
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 103 }, true); k3.r = { { d = "plan", p = u1.id } }
+for _, b in ipairs(R.btns) do if b.key == "plans" then b.scripts.OnClick(b) end end
+P = R.plans; AR:Refresh()
+r1, r2 = P.rows[1], P.rows[2]
+function gold(b) local v = b.icon.vcolor; return v[1] == 1 and v[4] == 1 or (math.abs(v[1] - 0.95) < 0.2 and v[2] > 0.6 and v[3] < 0.6 and v[4] == 1) end
+row = { r1.def ~= nil and r1.def.shown, r1.def.parent == r1, r1.def.icon.file:match("micro_%w+"), gold(r1.def), r1.def.icon.vcolor[4], P.all.shown, P.def.shown }
+r1.def.scripts.OnClick(r1.def)
+row[8] = u1.df == 1; row[9] = gold(r1.def); row[10] = gold(r2.def); row[11] = S.planEdit == nil
+r1.def.scripts.OnEnter(r1.def); row[12] = GameTooltip.lines and GameTooltip.lines[1] and GameTooltip.lines[1][1] or GameTooltip.text; r1.def.scripts.OnLeave(r1.def)
+r2.def.scripts.OnEnter(r2.def); row[13] = GameTooltip.lines and GameTooltip.lines[1] and GameTooltip.lines[1][1] or GameTooltip.text; r2.def.scripts.OnLeave(r2.def)
+r1.def.scripts.OnClick(r1.def); row[14] = u1.df == nil and not gold(r1.def)
+-- (a plan open)
+r1.scripts.OnClick(r1)
+open = { S.planEdit == u1.id, P.all.shown, P.def.shown, P.new.shown, P.all.point[2] == P.drop, P.def.point[2] == P.all, gold(P.def) }
+P.def.scripts.OnClick(P.def); open[8] = u1.df == 1 and gold(P.def) and S.planEdit == u1.id
+win.line:SetText(""); a1 = P.all.onClick(); l1 = win.line.text; armed = S.sharedArmed ~= nil; none1 = k1.r == nil and k2.r == nil
+st = S.state; S.state = "fight"; f1 = AR:PlanAllAsk(u1.id); S.state = st; none2 = k1.r == nil
+P.all.onClick(); l2 = win.line.text
+ask = { l1, armed, none1, f1, none2, l2, AR.PlanOn(a, k1, u1.id) and AR.PlanOn(a, k2, u1.id), #k3.r == 1, S.sharedArmed == nil, S.planEdit == u1.id }
+P.all.onClick(); ask[11] = win.line.text; ask[12] = S.sharedArmed == nil
+-- (one card: the word)
+k4 = AR.Add(a, { id = 103 }, true); AR.PlanDefault(a, u1.id, false); k5 = AR.Add(a, { id = 103 }, true); a.deck[#a.deck] = nil; k4.r = nil; P.all.onClick(); ask[13] = win.line.text; P.all.onClick(); ask[14] = win.line.text
+P.back.onClick(); shut = { P.all.shown, P.def.shown, P.new.shown, S.planEdit == nil }
+-- (a plan made with "+" and marked default is kept when it is left; one left as made goes, as before)
+nsh = #a.shared; AR:PlanNew(); fr = S.planFresh; P.def.scripts.OnClick(P.def); P.back.onClick(); shut[5] = #a.shared == nsh + 1 and AR.SharedFind(a, fr) ~= nil and AR.SharedFind(a, fr).df == 1
+AR:PlanNew(); P.back.onClick(); shut[6] = #a.shared == nsh + 1
+""")
+check('193e THE LIST: a star on every plan\'s row, dim, gold on a default; a click marks it and a second takes it off, the row not opened; its tooltip says which; with a plan open a star and "Add to all" stand left of "Delete", gone again with "Back"',
+      [pde('row[%d]' % i) for i in (1, 2, 4, 6, 7, 8, 9, 10, 11, 14)] == [True, True, False, False, False, True, True, False, True, True] and pde('row[3]') == 'micro_star' and pde('row[5]') == 0.5
+      and pde('row[12]') == 'Default' and pde('row[13]') == 'Make default' and [pde('open[%d]' % i) for i in range(1, 9)] == [True, True, True, False, True, True, False, True]
+      and [pde('shut[%d]' % i) for i in range(1, 5)] == [False, False, True, True],
+      ([pde('row[%d]' % i) for i in range(1, 15)], [pde('open[%d]' % i) for i in range(1, 9)], [pde('shut[%d]' % i) for i in range(1, 5)]))
+check('193f "Add to all" is asked twice: the first click says how many cards and adds nothing, the second adds and says so; not in a fight; with no card left to add it to it says so; "1 card" for one; a plan made with "+" and marked default is kept when left, one left as made goes as before',
+      pde('ask[1]') == 'Adds %s to the top of 2 cards. Again to confirm.' % pde('u1.n') and [pde('ask[%d]' % i) for i in (2, 3, 4, 5, 7, 8, 9, 10, 12)] == [True, True, False, True, True, True, True, True, True]
+      and pde('ask[6]') == '%s added to 2 cards.' % pde('u1.n') and pde('ask[11]') == 'No card to add %s to.' % pde('u1.n')
+      and pde('ask[13]') == 'Adds %s to the top of 1 card. Again to confirm.' % pde('u1.n') and pde('ask[14]') == '%s added to 1 card.' % pde('u1.n') and pde('shut[5]') is True and pde('shut[6]') is True,
+      ([pde('ask[%d]' % i) for i in range(1, 15)], pde('shut[5]'), pde('shut[6]')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
