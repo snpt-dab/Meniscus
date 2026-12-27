@@ -369,6 +369,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
         r.execute('ns.CURIOS_NINE_OFF = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
+    # (and no plan comes with the game: "Focus Fire", given once to a deck since 0.1.1277, is section 196's; put away before anything asks for the deck)
+    r.execute('PLAN_SHIP = ns.Arena.PLAN_SHIP; ns.Arena.PLAN_SHIP = nil')
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
     # (and in every older check vigor comes back only while you rest, a pip in five minutes, on a clock that runs on through a pip lost: eight minutes anywhere, five at an inn, the clock anew, since 0.1.1153, are section 135's; off before the login is counted)
     r.execute('AR = ns.Arena; S = AR.State; REST8 = AR.REST; AR.REST = 300; REST_ANEW = AR.REST_ANEW; AR.REST_ANEW = nil; REST_ANY = AR.REST_ANY; AR.REST_ANY = nil; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
@@ -19074,6 +19076,81 @@ check('195d A GAME THAT WILL NOT: the figure refused leaves the card its emblem 
       (lk('no1'), pfe('no1[9]'), lk('no2'), lk('no3'), lk('again')))
 check('195e a creature\'s page opened after it has nothing of the player on its round, and which road the round took is counted',
       pfe('beast[1]') is True and str(pfe('beast[2]')).startswith('a creature') and (pfe('said') or 0) >= 1, (pfe('beast[1]'), pfe('beast[2]'), pfe('said')))
+
+# 196. A PLAN THAT COMES WITH THE GAME (0.1.1277). The player: "we need to include Focus Fire, as i have it built, as a shipped Plan for all installs". Read in the player's saved file: three Attack lines, each for the enemy with the least health: one that is marked, else one in front, else any; tried as listed. Given once to a deck as an ordinary saved plan; not a default and on no card (Claude's).
+ps0 = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+ps0.execute(r"""
+AR.SHARED = SHARED; AR.PLAN_ALL = PLAN_ALL
+MinimalUIDB.arena = nil; a = AR.Bank()
+off = { AR.PLAN_SHIP == nil and type(PLAN_SHIP) == "table", a.shared == nil or #a.shared == 0, AR.PlanShip(a) == 0, a.shared == nil or #a.shared == 0, a.shipped == nil }
+""")
+check('196a the switch (AR.PLAN_SHIP), put away for the older checks: without it a new deck has no saved plan and nothing is noted as given',
+      [ps0.eval('off[%d]' % i) for i in range(1, 6)] == [True] * 5, [ps0.eval('off[%d]' % i) for i in range(1, 6)])
+ps = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+pse, psx = ps.eval, ps.execute
+psx(r"""
+AR.SHARED = SHARED; AR.PLAN_ALL = PLAN_ALL; AR.PLAN_SHIP = PLAN_SHIP
+function line(r) local t = { r.d, tostring(r.to) } for _, c in ipairs(r.c) do t[#t + 1] = c.s .. "/" .. c.t .. "/" .. tostring(c.v) end return table.concat(t, " ") end
+function says(p) local t = {} for i, r in ipairs(p.r) do t[i] = line(r) end return table.concat(t, " | ") end
+function names(a) local t = {} for i, p in ipairs(a.shared or {}) do t[i] = p.n end return table.concat(t, ",") end
+MinimalUIDB.arena = nil; a = AR.Bank()
+p = a.shared[1]
+new = { #a.shared, p.n, says(p), p.ro, p.df == nil, p.id == a.sid, a.shipped.focus }
+-- (as the player's own stood in the saved file: its lines read from it)
+theirs = { { d = "strike", to = "weak", c = { { s = "t", t = "has", v = "mark" } } }, { d = "strike", to = "weak", c = { { s = "t", t = "row", v = "front" } } }, { d = "strike", to = "weak", c = {} } }
+same = says({ r = AR.SharedCopy(theirs) }) == says(p) and #p.r == 3
+-- (on no card: one new to the deck has no line of it, and none is a default)
+c0 = AR.Add(a, { id = 103 }, true)
+free = { c0.r == nil, c0.sp == nil, #AR.PlanDefaults(a) == 0, AR.PlanOn(a, c0, p.id) == false }
+-- (once: asked again and again there is one; the list shows it)
+AR.Bank(); AR.Bank(); once = { #AR.Bank().shared, AR.PlanShip(a) }
+ns.commands.arena(); win = MeniscusArena; R = win.rail
+for _, b in ipairs(R.btns) do if b.key == "plans" then b.scripts.OnClick(b) end end
+row = { R.plans.rows[1].shown == true, R.plans.rows[1].id == p.id, R.plans.rows[2].shown ~= true }
+-- (an ordinary plan: it can be the first line of a card, renamed, deleted; a deleted one does not come back)
+use = { AR.PlanAddTo(a, c0, p.id) == true, c0.r[1].d == "plan" and c0.r[1].p == p.id }
+AR.SharedName(a, p.id, "Mine"); AR.Bank(); named = names(a)
+AR.SharedDrop(a, p.id); AR.Bank(); gone = { #a.shared, AR.PlanShip(a) }
+""")
+check('196b a new deck has one saved plan, "Focus Fire": Attack the enemy with the least health that is marked, else in front, else any, tried as listed; the lines are the ones read from the player\'s file',
+      [pse('new[%d]' % i) for i in range(1, 8)] == [1, 'Focus Fire', 'strike weak t/has/mark | strike weak t/row/front | strike weak', 1, True, True, 1] and pse('same') is True,
+      ([pse('new[%d]' % i) for i in range(1, 8)], pse('same')))
+check('196c it is no default and on no card: a card new to the deck has no line of it; it is given once however often the deck is asked for, and the Plans list shows the one row',
+      [pse('free[%d]' % i) for i in range(1, 5)] == [True] * 4 and [pse('once[%d]' % i) for i in range(1, 3)] == [1, 0] and [pse('row[%d]' % i) for i in range(1, 4)] == [True] * 3,
+      ([pse('free[%d]' % i) for i in range(1, 5)], [pse('once[%d]' % i) for i in range(1, 3)], [pse('row[%d]' % i) for i in range(1, 4)]))
+check('196d it is an ordinary plan: it becomes a card\'s first line, a renamed one stays the only one, and a deleted one does not come back',
+      [pse('use[%d]' % i) for i in range(1, 3)] == [True] * 2 and pse('named') == 'Mine' and [pse('gone[%d]' % i) for i in range(1, 3)] == [0, 0],
+      ([pse('use[%d]' % i) for i in range(1, 3)], pse('named'), [pse('gone[%d]' % i) for i in range(1, 3)]))
+psx(r"""
+-- (a deck that has a plan of that name keeps its own and gets none)
+MinimalUIDB.arena = nil; AR.PLAN_SHIP = nil; a = AR.Bank()
+own = AR.SharedBlank(a); own.n = "focus fire"
+AR.PLAN_SHIP = PLAN_SHIP; AR.Bank()
+kept = { #a.shared, a.shared[1] == own, #own.r, a.shipped.focus }
+-- (a full list: none, and it waits for room)
+MinimalUIDB.arena = nil; AR.PLAN_SHIP = nil; a = AR.Bank()
+for i = 1, AR.SHARED.most do AR.SharedBlank(a) end
+AR.PLAN_SHIP = PLAN_SHIP; AR.Bank()
+full = { #a.shared == AR.SHARED.most, a.shipped.focus == nil, names(a):find("Focus Fire") == nil }
+AR.SharedDrop(a, a.shared[1].id); AR.Bank()
+room = { #a.shared == AR.SHARED.most, a.shared[#a.shared].n, a.shipped.focus }
+-- (what is no rule any more gives no plan, never a different one)
+function broken(change)
+  local P = { k = "focus", n = "Focus Fire", ro = 1, r = AR.SharedCopy(PLAN_SHIP[1].r) }
+  P.r[1].to, P.r[2].to, P.r[3].to = "weak", "weak", "weak"
+  change(P.r)
+  MinimalUIDB.arena = nil; AR.PLAN_SHIP = nil; local b = AR.Bank()
+  AR.PLAN_SHIP = { P }; AR.Bank(); AR.Bank()
+  local n = #(b.shared or {})
+  AR.PLAN_SHIP = PLAN_SHIP
+  return n
+end
+bad = { broken(function(r) r[1].c[1].v = "nosuch" end), broken(function(r) r[3].d = "nosuch" end), broken(function(r) r[2].to = "nosuch" end), broken(function(r) end) }
+""")
+check('196e a deck with a plan of that name keeps its own and gets none; a full list gets none until there is room; a line, a target or a condition that is no rule any more gives no plan at all',
+      [pse('kept[%d]' % i) for i in range(1, 5)] == [1, True, 1, 1] and [pse('full[%d]' % i) for i in range(1, 4)] == [True] * 3 and [pse('room[%d]' % i) for i in range(1, 4)] == [True, 'Focus Fire', 1]
+      and [pse('bad[%d]' % i) for i in range(1, 5)] == [0, 0, 0, 1],
+      ([pse('kept[%d]' % i) for i in range(1, 5)], [pse('full[%d]' % i) for i in range(1, 4)], [pse('room[%d]' % i) for i in range(1, 4)], [pse('bad[%d]' % i) for i in range(1, 5)]))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

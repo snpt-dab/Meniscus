@@ -4019,6 +4019,63 @@ function AR.PlanStart(a, card)
     end
     return n
 end
+-- A PLAN THAT COMES WITH THE GAME (0.1.1277; `AR.PLAN_SHIP = nil`: none
+-- is given, and one that was given stays). The player: "we need to
+-- include Focus Fire, as i have it built, as a shipped Plan for all
+-- installs". READ in the player's saved file: the one saved plan, "Focus
+-- Fire", three Attack lines, each for the enemy with the least health:
+-- one that is marked; else one in the front row; else any. Tried as
+-- listed (`ro`). Those lines are written here as they stood there.
+--   GIVEN ONCE to a deck (`a.shipped[k] = 1`), as an ordinary saved plan
+--   at the end of the Plans list: it can be changed, renamed and deleted,
+--   and a deleted one does not come back. A deck that already has a plan
+--   of that name (the player's own) keeps its own and gets none. With the
+--   list full it waits for room.
+--   NOT A DEFAULT, on no card (Claude's): the player's is starred and a
+--   line on every card, but the player's own wish for the game is that a
+--   party with "no rules set to focus-fire mobs" likely loses, so the
+--   plan is there to be chosen: its star, or "Add to all".
+-- A line or a condition that is no rule any more (an ability or an answer
+-- renamed) gives no plan at all, never a different one.
+AR.PLAN_SHIP = {
+    { k = "focus", n = "Focus Fire", ro = 1, r = {
+        { d = "strike", to = "weak", c = { { s = "t", t = "has", v = "mark" } } },
+        { d = "strike", to = "weak", c = { { s = "t", t = "row", v = "front" } } },
+        { d = "strike", to = "weak", c = {} },
+    } },
+}
+-- The plans that come with the game, each once. How many were given now.
+function AR.PlanShip(a)
+    local list = AR.PLAN_SHIP
+    if not (list and AR.SHARED) or type(a) ~= "table" then return 0 end
+    if type(a.shipped) ~= "table" then a.shipped = {} end
+    local n = 0
+    for _, P in ipairs(list) do
+        if a.shipped[P.k] ~= 1 then
+            if type(a.shared) ~= "table" then a.shared = {} end
+            local has = false
+            for _, p in ipairs(a.shared) do
+                if type(p) == "table" and str(p.n) and p.n:lower() == P.n:lower() then has = true end
+            end
+            if has then
+                a.shipped[P.k] = 1
+            elseif #a.shared < AR.SHARED.most then
+                local r = AR.SharedCopy(P.r)
+                local whole = #r == #P.r
+                for i = 1, whole and #r or 0 do
+                    if r[i].to ~= P.r[i].to or #r[i].c ~= #P.r[i].c then whole = false end
+                end
+                a.shipped[P.k] = 1
+                if whole then
+                    a.sid = (plain(a.sid) and a.sid or 0) + 1
+                    a.shared[#a.shared + 1] = { id = a.sid, n = P.n, r = r, ro = P.ro == 1 and 1 or nil }
+                    n = n + 1
+                end
+            end
+        end
+    end
+    return n
+end
 -- A list for the marks (never reached, no turn left, no condition): a line
 -- the card cannot do is nothing there, its place kept.
 function AR.RuleLive(list)
@@ -6482,6 +6539,8 @@ function AR.Bank()
             end
         end
     end
+    -- (0.1.1277: the plans that come with the game, each once)
+    if AR.PLAN_SHIP then AR.PlanShip(a) end
     if a.armBack ~= 1 then
         a.armBack = 1
         local function learn(w)
