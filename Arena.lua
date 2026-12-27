@@ -7823,6 +7823,68 @@ function AR.GroupCard(roll)
     if #list == 0 then return nil end
     return list[1 + floor(roll() * #list)]
 end
+-- A PLAYER'S CARD SHOWS THE PLAYER WHILE THEY ARE WITH YOU (0.1.1276;
+-- `AR.PC_FACE = nil`: the class's emblem always, as before). Reported from
+-- a tester's play with one other player: "the player portrait isn't
+-- showing on the card panel (static portrait at the top) and the animated
+-- portrait isn't rendering either". A player's card never had a picture:
+-- the class's emblem stood for it, since the game draws a player only
+-- from a unit that is there (the main thread's figure trials, closed
+-- 2026-12-02: no way to draw one who is away). So while the card's player
+-- is of your group and in sight (name and class as the card has them),
+-- the round on the page is the game's own flat picture of them, as a
+-- party frame has it (SetPortraitTexture: the addon's frames draw with
+-- it), and the card's picture is their own figure (SetUnit). Away, out of
+-- sight, or a game that will not: the emblem, as before. Looked at when a
+-- card is filled: someone who joins or leaves changes it at the next
+-- filling, not at once. All of it is Claude's; UNSEEN IN GAME.
+AR.PC_FACE = true
+-- The unit of your group that is the player of the fighter `f`, or nil
+-- (AR.PalUnit: the same, and a fault in the looking is "nobody").
+function AR.PalFind(f)
+    if not AR.PC_FACE or type(f) ~= "table" or not f.pc or not str(f.name) then return nil end
+    for i = 1, 4 do
+        local unit = "party" .. i
+        local okE, there = pcall(UnitExists, unit)
+        if okE and there == true then
+            local okN, name = pcall(UnitName, unit)
+            local okC, _, token = pcall(UnitClass, unit)
+            if okN and not secret(name) and name == f.name and (not str(f.cls) or (okC and not secret(token) and token == f.cls)) then
+                -- (out of sight the game has no figure of them to give; a
+                -- game without the call is taken at its word)
+                local okV, seen = pcall(UnitIsVisible, unit)
+                if okV and not secret(seen) and seen == false then return nil end
+                return unit
+            end
+        end
+    end
+    return nil
+end
+function AR.PalUnit(f)
+    local ok, unit = pcall(AR.PalFind, f)
+    return ok and unit or nil
+end
+-- The round `av`: the game's flat picture of that unit.
+function AR.PalFace(av, unit)
+    if type(av) ~= "table" or not av.flat or not str(unit) or type(SetPortraitTexture) ~= "function" then return false end
+    if not pcall(SetPortraitTexture, av.flat, unit) then return false end
+    av.flat:Show()
+    av.flatOf = unit
+    av.emblem:Hide()
+    return true
+end
+-- A card's picture `m`: that unit's own figure.
+function AR.PalFigure(m, unit)
+    if type(m) ~= "table" or not str(unit) or type(m.SetUnit) ~= "function" then return false end
+    m:Show()
+    pcall(m.ClearModel, m)
+    if not pcall(m.SetUnit, m, unit) then
+        m:Hide()
+        return false
+    end
+    AR.Framing(m)
+    return true
+end
 -- The colour of a tier: the game's own for that quality where it can be
 -- read (not for the lowest, whose is plain white), else ours.
 function AR.TierColor(q)
@@ -11912,14 +11974,19 @@ local function fillCard(c, f)
     local okW, swapped = pcall(AR.ArmPicture, c, wid)
     if not okW and MinimalUIDB then MinimalUIDB.arenaarmfail = tostring(swapped) end
     if c.model then c.model.owner = c end
-    if c.who ~= who or c.armed ~= wid or (okW and swapped) then
-        c.who, c.armed = who, wid
+    -- (a player's card: the player, where they are of your group and in
+    -- sight. AR.PC_FACE)
+    local pal = (f.pc and AR.PalUnit(f)) or false
+    if c.who ~= who or c.armed ~= wid or (okW and swapped) or (c.pal or false) ~= pal then
+        c.who, c.armed, c.pal = who, wid, pal
         c.emblem:Hide()
+        local drawn = false
         if c.model then
             c.model.wants, c.model.down, c.model.rest = f.id, false, nil
             c.model.cardU = (not enemy and f.card and f.u) or nil
             if f.pc then
                 c.model:Hide()
+                drawn = pal and AR.PalFigure(c.model, pal) or false
             else
                 c.model:Show()
                 pcall(c.model.ClearModel, c.model)
@@ -11927,7 +11994,7 @@ local function fillCard(c, f)
                 pcall(AR.ArmHoldSoon, c.model, wid)
             end
         end
-        if f.pc and ns.ClassEmblem then
+        if f.pc and not drawn and ns.ClassEmblem then
             local ok, file, r, g, b = pcall(ns.ClassEmblem, f.cls)
             if ok and file then
                 c.emblem:SetTexture(file)
@@ -11935,7 +12002,7 @@ local function fillCard(c, f)
                 c.emblem:Show()
             end
         end
-    elseif c.model and not f.pc then
+    elseif c.model and (not f.pc or pal) then
         -- (standing again: the table is filled only out of a fight)
         c.model.down, c.model.acting = false, nil
         AR.Stance(c, true)
@@ -16745,6 +16812,9 @@ function AR.PageFace(p, f, tc)
             av.emblem:SetTexture(file)
             av.emblem:SetVertexColor(r or 1, g or 1, b or 1, 0.9)
         end
+        -- (of your group and in sight: their own face. AR.PC_FACE)
+        local unit = AR.PalUnit(f)
+        if unit and AR.PalFace(av, unit) then how = "a player's card: the player's own face, of your group" end
     else
         local got, by = AR.FaceShow(av, f.id, tc)
         how = got == "flat" and ("a creature: the flat picture (by " .. (by == "look" and "the book's display number" or (by == "kept" and "a number a model gave before" or "the number its model gave")) .. ")")

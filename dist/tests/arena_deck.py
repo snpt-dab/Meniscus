@@ -441,6 +441,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('PLAN_ALL = AR.PLAN_ALL; AR.PLAN_ALL = nil')
     # (and a plan's pills ask in the line under the table alone: on the pill itself since 0.1.1275, section 194)
     r.execute('PLAN_SURE = AR.PLAN_SURE; AR.PLAN_SURE = nil')
+    # (and a player's card has its class's emblem whoever is of your group: the player's own face and figure, since 0.1.1276, are section 195's)
+    r.execute('PC_FACE = AR.PC_FACE; AR.PC_FACE = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -19000,6 +19002,78 @@ check('194c "DELETE" BESIDE IT ASKS THE SAME WAY: "Sure?", lit and no narrower, 
       pse('del[1]') == 'Sure?' and [pse('del[%d]' % i) for i in (2, 3, 5, 6, 8, 9, 10, 13, 15, 16)] == [True] * 10 and pse('del[4]') == 'Add to all' and pse('del[7]') == 'Delete'
       and pse('del[11]') == 'Delete' and pse('del[12]') == 'Add to 1?' and pse('del[14]') == 'Delete' and pse('del[17]') == 'Delete' and pse('del[18]') == 'Add to all',
       [pse('del[%d]' % i) for i in range(1, 19)])
+
+# 195. A PLAYER'S CARD SHOWS THE PLAYER WHILE THEY ARE OF YOUR GROUP AND IN SIGHT (0.1.1276). Reported from a tester's play: "the player portrait isn't showing on the card panel (static portrait at the top) and the animated portrait isn't rendering either".
+pf = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+pfe, pfx = pf.eval, pf.execute
+pfx(r"""
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); S = AR.State
+a.deck = {}; a.party = {}; a.back = {}
+pal = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }, true); wolf = AR.Add(a, { id = 103 }, true)
+AR.Seat(a, pal.u); AR.Seat(a, wolf.u)
+PORT = 0; SetPortraitTexture = function(t, unit) PORT = PORT + 1; t.portraitUnit = unit end
+SEEN = true; function UnitIsVisible(unit) return SEEN end
+GROUP = { { n = "Chum", c = "PRIEST", l = 10 }, { n = "Pal", c = "PRIEST", l = 10 } }
+function card() for _, c in ipairs(AR.Cards) do if c.shown and c.f and c.f.pc then return c end end end
+function look()
+    S.pin = pal.u; AR:Refresh()
+    local c, av = card(), win.page.face
+    return { c ~= nil and c.model.shown == true, c ~= nil and c.model.unit, c ~= nil and c.emblem.shown == true, av.flat.shown == true, av.flat.portraitUnit, av.emblem.shown == true, av.how, av.emblem.file }
+end
+-- (without the switch: the emblem, whoever is there)
+off = look(); off[9] = AR.PC_FACE == nil and PC_FACE == true; off[10] = AR.PalUnit(AR.OfCard(pal, 1)) == nil; off[11] = PORT
+AR.PC_FACE = PC_FACE
+fp = AR.OfCard(pal, 1)
+who = { AR.PalUnit(fp), AR.PalUnit(nil) == nil, AR.PalUnit(AR.OfCard(wolf, 1)) == nil, AR.PalUnit({ pc = true }) == nil }
+on = look(); on[9] = PORT
+-- (filled again while they stand there: nothing asked anew, and the figure stands)
+card().model.anim = 99; UNITS = 0; card().model.SetUnit = function(self, u) UNITS = UNITS + 1; self.unit = u end; look(); on[10] = card().model.anim; on[11] = UNITS; card().model.SetUnit = nil
+-- (the same name in another class; the same class under another name)
+GROUP[2].c = "MAGE"; other = look(); GROUP[2].c = "PRIEST"; GROUP[2].n = "Pall"; other2 = look(); GROUP[2].n = "Pal"
+-- (a card whose class is not known goes by the name)
+who[5] = AR.PalUnit({ pc = true, name = "Pal" }); who[6] = AR.PalUnit({ pc = true, name = "Chum", cls = "PRIEST" })
+-- (out of sight, and back)
+SEEN = false; away = look(); SEEN = true; back = look()
+-- (a game without the call for "in sight" is taken at its word)
+keepV = UnitIsVisible; UnitIsVisible = nil; noCall = AR.PalUnit(fp); UnitIsVisible = keepV
+-- (a name the game keeps to itself)
+SC = 0; issecretvalue = function(v) if v == "Pal" then SC = SC + 1; return SC >= 2 end end; hid = AR.PalUnit(fp) == nil
+-- (or its class; and a fault in the looking is "nobody", never an error)
+SC = 0; issecretvalue = function(v) if v == "PRIEST" then SC = SC + 1; return SC >= 2 end end; hid3 = AR.PalUnit(fp) == nil
+issecretvalue = function() error("no") end; safe = { pcall(AR.PalUnit, fp) }; issecretvalue = nil; hid2 = AR.PalUnit(fp)
+-- (the game will not: the figure; the flat picture)
+NO = 0; c = card(); c.model.SetUnit = function() NO = NO + 1; error("no") end; c.pal = nil; no1 = look(); look(); no1[9] = NO; c.model.SetUnit = nil; c.pal = nil
+keepP = SetPortraitTexture; SetPortraitTexture = function() error("no") end; no2 = look(); SetPortraitTexture = nil; no3 = look(); SetPortraitTexture = keepP
+again = look()
+-- (a creature's page after it: nothing of the player's left on the round)
+S.pin = wolf.u; AR:Refresh(); av = win.page.face; beast = { av.flatOf ~= "party2", av.how }
+-- (gone from the group)
+GROUP = nil; gone = look()
+-- (the report of it, counted once a road)
+said = MinimalUIDB.arenaface and MinimalUIDB.arenaface["a player's card: the player's own face, of your group"]
+""")
+EMB = "emblem_PRIEST"
+def lk(name): return [pfe('%s[%d]' % (name, i)) for i in range(1, 9)]
+def emblem(name):
+    v = lk(name)
+    return v[0] is False and v[2] is True and v[3] is False and v[5] is True and v[6] == "a player's card: its class's emblem" and v[7] == EMB
+def own(name):
+    v = lk(name)
+    return v[0] is True and v[1] == 'party2' and v[2] is False and v[3] is True and v[4] == 'party2' and v[5] is False and v[6] == "a player's card: the player's own face, of your group"
+check('195a the switch (AR.PC_FACE), put away for the older checks: without it a player\'s card has its class\'s emblem on the card and in the round though the player stands beside you, and nothing is asked of the game',
+      emblem('off') and pfe('off[9]') is True and pfe('off[10]') is True and pfe('off[11]') == 0, (lk('off'), pfe('off[11]')))
+check('195b THE PLAYER OF YOUR GROUP, IN SIGHT: the card\'s picture is that unit\'s own figure and the round the game\'s flat picture of it, no emblem on either; the unit is found by name and class (the second of the group here), none for a creature\'s card or no card; a card of no known class goes by the name; filled again while they stand there the figure is not asked for anew and stands',
+      own('on') and pfe('on[9]') >= 1 and pfe('on[10]') == 0 and pfe('on[11]') == 0 and pfe('who[1]') == 'party2' and [pfe('who[%d]' % i) for i in (2, 3, 4)] == [True] * 3 and pfe('who[5]') == 'party2' and pfe('who[6]') == 'party1',
+      (lk('on'), pfe('on[10]'), pfe('on[11]'), [pfe('who[%d]' % i) for i in range(1, 7)]))
+check('195c NOT THEM: the same name in another class, the same class under another name, one out of sight, one whose name or class the game keeps to itself, nobody grouped: the emblem, as before; a fault in the looking is nobody and no error; back in sight the figure again; a game with no call for "in sight" is taken at its word',
+      emblem('other') and emblem('other2') and emblem('away') and own('back') and pfe('hid') is True and pfe('hid3') is True and pfe('safe[1]') is True and pfe('safe[2]') is None and pfe('hid2') == 'party2' and emblem('gone') and pfe('noCall') == 'party2',
+      (lk('other'), lk('other2'), lk('away'), lk('back'), pfe('hid'), pfe('hid3'), pfe('safe[1]'), pfe('safe[2]'), lk('gone'), pfe('noCall')))
+check('195d A GAME THAT WILL NOT: the figure refused leaves the card its emblem (the round still has the face) and is not asked again at every filling; the flat picture refused or not there leaves the round its emblem (the card still has the figure); and all is well again after',
+      lk('no1')[0] is False and lk('no1')[2] is True and lk('no1')[3] is True and lk('no1')[5] is False and pfe('no1[9]') == 1
+      and all(lk(k)[0] is True and lk(k)[2] is False and lk(k)[3] is False and lk(k)[5] is True and lk(k)[6] == "a player's card: its class's emblem" for k in ('no2', 'no3')) and own('again'),
+      (lk('no1'), pfe('no1[9]'), lk('no2'), lk('no3'), lk('again')))
+check('195e a creature\'s page opened after it has nothing of the player on its round, and which road the round took is counted',
+      pfe('beast[1]') is True and str(pfe('beast[2]')).startswith('a creature') and (pfe('said') or 0) >= 1, (pfe('beast[1]'), pfe('beast[2]'), pfe('said')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
