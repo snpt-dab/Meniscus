@@ -19077,7 +19077,7 @@ check('195d A GAME THAT WILL NOT: the figure refused leaves the card its emblem 
 check('195e a creature\'s page opened after it has nothing of the player on its round, and which road the round took is counted',
       pfe('beast[1]') is True and str(pfe('beast[2]')).startswith('a creature') and (pfe('said') or 0) >= 1, (pfe('beast[1]'), pfe('beast[2]'), pfe('said')))
 
-# 196. A PLAN THAT COMES WITH THE GAME (0.1.1277). The player: "we need to include Focus Fire, as i have it built, as a shipped Plan for all installs". Read in the player's saved file: three Attack lines, each for the enemy with the least health: one that is marked, else one in front, else any; tried as listed. Given once to a deck as an ordinary saved plan; not a default and on no card (Claude's).
+# 196. A PLAN THAT COMES WITH THE GAME (0.1.1277). The player: "we need to include Focus Fire, as i have it built, as a shipped Plan for all installs". Read in the player's saved file: three Attack lines, each for the enemy with the least health: one that is marked, else one in front, else any; tried as listed. Given once to a deck as an ordinary saved plan. 0.1.1277 gave it unstarred; asked whether it should come starred, the player: "Ship it starred" (0.1.1278): every card new to the deck starts with it as its first line.
 ps0 = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
 ps0.execute(r"""
 AR.SHARED = SHARED; AR.PLAN_ALL = PLAN_ALL
@@ -19095,45 +19095,46 @@ function says(p) local t = {} for i, r in ipairs(p.r) do t[i] = line(r) end retu
 function names(a) local t = {} for i, p in ipairs(a.shared or {}) do t[i] = p.n end return table.concat(t, ",") end
 MinimalUIDB.arena = nil; a = AR.Bank()
 p = a.shared[1]
-new = { #a.shared, p.n, says(p), p.ro, p.df == nil, p.id == a.sid, a.shipped.focus }
+new = { #a.shared, p.n, says(p), p.ro, p.df == 1, p.id == a.sid, a.shipped.focus }
 -- (as the player's own stood in the saved file: its lines read from it)
 theirs = { { d = "strike", to = "weak", c = { { s = "t", t = "has", v = "mark" } } }, { d = "strike", to = "weak", c = { { s = "t", t = "row", v = "front" } } }, { d = "strike", to = "weak", c = {} } }
 same = says({ r = AR.SharedCopy(theirs) }) == says(p) and #p.r == 3
--- (on no card: one new to the deck has no line of it, and none is a default)
+-- (starred: a card new to the deck has it as its first line, with the star taken off the next one has none, and with it back on it has)
 c0 = AR.Add(a, { id = 103 }, true)
-free = { c0.r == nil, c0.sp == nil, #AR.PlanDefaults(a) == 0, AR.PlanOn(a, c0, p.id) == false }
+AR.PlanDefault(a, p.id, false); c1 = AR.Add(a, { id = 105 }, true); AR.PlanDefault(a, p.id, true); c2 = AR.Add(a, { id = 105 }, true)
+free = { type(c0.r) == "table" and c0.r[1].d == "plan" and c0.r[1].p == p.id, c0.sp == nil, #AR.PlanDefaults(a) == 1 and AR.PlanDefaults(a)[1] == p.id, AR.PlanOn(a, c0, p.id) == true, c1.r == nil, AR.PlanOn(a, c2, p.id) == true }
 -- (once: asked again and again there is one; the list shows it)
 AR.Bank(); AR.Bank(); once = { #AR.Bank().shared, AR.PlanShip(a) }
 ns.commands.arena(); win = MeniscusArena; R = win.rail
 for _, b in ipairs(R.btns) do if b.key == "plans" then b.scripts.OnClick(b) end end
 row = { R.plans.rows[1].shown == true, R.plans.rows[1].id == p.id, R.plans.rows[2].shown ~= true }
 -- (an ordinary plan: it can be the first line of a card, renamed, deleted; a deleted one does not come back)
-use = { AR.PlanAddTo(a, c0, p.id) == true, c0.r[1].d == "plan" and c0.r[1].p == p.id }
+use = { AR.PlanAddTo(a, c1, p.id) == true, c1.r[1].d == "plan" and c1.r[1].p == p.id, select(2, AR.PlanAddTo(a, c0, p.id)) == "has" }
 AR.SharedName(a, p.id, "Mine"); AR.Bank(); named = names(a)
 AR.SharedDrop(a, p.id); AR.Bank(); gone = { #a.shared, AR.PlanShip(a) }
 """)
 check('196b a new deck has one saved plan, "Focus Fire": Attack the enemy with the least health that is marked, else in front, else any, tried as listed; the lines are the ones read from the player\'s file',
       [pse('new[%d]' % i) for i in range(1, 8)] == [1, 'Focus Fire', 'strike weak t/has/mark | strike weak t/row/front | strike weak', 1, True, True, 1] and pse('same') is True,
       ([pse('new[%d]' % i) for i in range(1, 8)], pse('same')))
-check('196c it is no default and on no card: a card new to the deck has no line of it; it is given once however often the deck is asked for, and the Plans list shows the one row',
-      [pse('free[%d]' % i) for i in range(1, 5)] == [True] * 4 and [pse('once[%d]' % i) for i in range(1, 3)] == [1, 0] and [pse('row[%d]' % i) for i in range(1, 4)] == [True] * 3,
-      ([pse('free[%d]' % i) for i in range(1, 5)], [pse('once[%d]' % i) for i in range(1, 3)], [pse('row[%d]' % i) for i in range(1, 4)]))
-check('196d it is an ordinary plan: it becomes a card\'s first line, a renamed one stays the only one, and a deleted one does not come back',
-      [pse('use[%d]' % i) for i in range(1, 3)] == [True] * 2 and pse('named') == 'Mine' and [pse('gone[%d]' % i) for i in range(1, 3)] == [0, 0],
-      ([pse('use[%d]' % i) for i in range(1, 3)], pse('named'), [pse('gone[%d]' % i) for i in range(1, 3)]))
+check('196c it comes starred: a card new to the deck has it as its first line, and not while its star is off; it is given once however often the deck is asked for, and the Plans list shows the one row',
+      [pse('free[%d]' % i) for i in range(1, 7)] == [True] * 6 and [pse('once[%d]' % i) for i in range(1, 3)] == [1, 0] and [pse('row[%d]' % i) for i in range(1, 4)] == [True] * 3,
+      ([pse('free[%d]' % i) for i in range(1, 7)], [pse('once[%d]' % i) for i in range(1, 3)], [pse('row[%d]' % i) for i in range(1, 4)]))
+check('196d it is an ordinary plan: it becomes the first line of a card without it and is not added twice, a renamed one stays the only one, and a deleted one does not come back',
+      [pse('use[%d]' % i) for i in range(1, 4)] == [True] * 3 and pse('named') == 'Mine' and [pse('gone[%d]' % i) for i in range(1, 3)] == [0, 0],
+      ([pse('use[%d]' % i) for i in range(1, 4)], pse('named'), [pse('gone[%d]' % i) for i in range(1, 3)]))
 psx(r"""
 -- (a deck that has a plan of that name keeps its own and gets none)
 MinimalUIDB.arena = nil; AR.PLAN_SHIP = nil; a = AR.Bank()
 own = AR.SharedBlank(a); own.n = "focus fire"
 AR.PLAN_SHIP = PLAN_SHIP; AR.Bank()
-kept = { #a.shared, a.shared[1] == own, #own.r, a.shipped.focus }
+kept = { #a.shared, a.shared[1] == own, #own.r, a.shipped.focus, own.df == nil }
 -- (a full list: none, and it waits for room)
 MinimalUIDB.arena = nil; AR.PLAN_SHIP = nil; a = AR.Bank()
 for i = 1, AR.SHARED.most do AR.SharedBlank(a) end
 AR.PLAN_SHIP = PLAN_SHIP; AR.Bank()
 full = { #a.shared == AR.SHARED.most, a.shipped.focus == nil, names(a):find("Focus Fire") == nil }
 AR.SharedDrop(a, a.shared[1].id); AR.Bank()
-room = { #a.shared == AR.SHARED.most, a.shared[#a.shared].n, a.shipped.focus }
+room = { #a.shared == AR.SHARED.most, a.shared[#a.shared].n, a.shipped.focus, #AR.PlanDefaults(a) }
 -- (what is no rule any more gives no plan, never a different one)
 function broken(change)
   local P = { k = "focus", n = "Focus Fire", ro = 1, r = AR.SharedCopy(PLAN_SHIP[1].r) }
@@ -19145,12 +19146,17 @@ function broken(change)
   AR.PLAN_SHIP = PLAN_SHIP
   return n
 end
+-- (the starting hand of a new deck: every card of it has the plan first)
+MinimalUIDB.arena = nil; b = AR.Bank(); given = AR.Starter(b, AR.Pool()); firsts = 0
+for _, c in ipairs(b.deck) do if type(c.r) == "table" and c.r[1] and c.r[1].d == "plan" and c.r[1].p == b.shared[1].id then firsts = firsts + 1 end end
+hand = { given, #b.deck, firsts }
 bad = { broken(function(r) r[1].c[1].v = "nosuch" end), broken(function(r) r[3].d = "nosuch" end), broken(function(r) r[2].to = "nosuch" end), broken(function(r) end) }
 """)
-check('196e a deck with a plan of that name keeps its own and gets none; a full list gets none until there is room; a line, a target or a condition that is no rule any more gives no plan at all',
-      [pse('kept[%d]' % i) for i in range(1, 5)] == [1, True, 1, 1] and [pse('full[%d]' % i) for i in range(1, 4)] == [True] * 3 and [pse('room[%d]' % i) for i in range(1, 4)] == [True, 'Focus Fire', 1]
+check('196f the starting hand of a new deck has it as every card\'s first line', pse('hand[1]') >= 1 and pse('hand[1]') == pse('hand[2]') == pse('hand[3]'), [pse('hand[%d]' % i) for i in range(1, 4)])
+check('196e a deck with a plan of that name keeps its own, as it is, and gets none; a full list gets none until there is room, and then it alone is starred; a line, a target or a condition that is no rule any more gives no plan at all',
+      [pse('kept[%d]' % i) for i in range(1, 6)] == [1, True, 1, 1, True] and [pse('full[%d]' % i) for i in range(1, 4)] == [True] * 3 and [pse('room[%d]' % i) for i in range(1, 5)] == [True, 'Focus Fire', 1, 1]
       and [pse('bad[%d]' % i) for i in range(1, 5)] == [0, 0, 0, 1],
-      ([pse('kept[%d]' % i) for i in range(1, 5)], [pse('full[%d]' % i) for i in range(1, 4)], [pse('room[%d]' % i) for i in range(1, 4)], [pse('bad[%d]' % i) for i in range(1, 5)]))
+      ([pse('kept[%d]' % i) for i in range(1, 6)], [pse('full[%d]' % i) for i in range(1, 4)], [pse('room[%d]' % i) for i in range(1, 4)], [pse('bad[%d]' % i) for i in range(1, 5)]))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -4031,14 +4031,18 @@ end
 --   and a deleted one does not come back. A deck that already has a plan
 --   of that name (the player's own) keeps its own and gets none. With the
 --   list full it waits for room.
---   NOT A DEFAULT, on no card (Claude's): the player's is starred and a
---   line on every card, but the player's own wish for the game is that a
---   party with "no rules set to focus-fire mobs" likely loses, so the
---   plan is there to be chosen: its star, or "Add to all".
+--   A DEFAULT (`df = 1`, 0.1.1278): it comes starred, so every card that
+--   comes into the deck from then on starts with it as its first line
+--   (AR.PlanStart), the starting hand too. 0.1.1277 gave it unstarred, on
+--   no card (Claude's, since the player's wish for the game was that a
+--   party with "no rules set to focus-fire mobs" likely loses); asked
+--   whether it should come starred, the player: "Ship it starred". Cards
+--   already in a deck get no line ("Add to all" does that), and a deck
+--   that got it unstarred from 0.1.1277, or has its own, is left as it is.
 -- A line or a condition that is no rule any more (an ability or an answer
 -- renamed) gives no plan at all, never a different one.
 AR.PLAN_SHIP = {
-    { k = "focus", n = "Focus Fire", ro = 1, r = {
+    { k = "focus", n = "Focus Fire", ro = 1, df = 1, r = {
         { d = "strike", to = "weak", c = { { s = "t", t = "has", v = "mark" } } },
         { d = "strike", to = "weak", c = { { s = "t", t = "row", v = "front" } } },
         { d = "strike", to = "weak", c = {} },
@@ -4068,7 +4072,7 @@ function AR.PlanShip(a)
                 a.shipped[P.k] = 1
                 if whole then
                     a.sid = (plain(a.sid) and a.sid or 0) + 1
-                    a.shared[#a.shared + 1] = { id = a.sid, n = P.n, r = r, ro = P.ro == 1 and 1 or nil }
+                    a.shared[#a.shared + 1] = { id = a.sid, n = P.n, r = r, ro = P.ro == 1 and 1 or nil, df = P.df == 1 and 1 or nil }
                     n = n + 1
                 end
             end
