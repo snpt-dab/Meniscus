@@ -371,6 +371,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (and no plan comes with the game: "Focus Fire", given once to a deck since 0.1.1277, is section 196's; put away before anything asks for the deck)
     r.execute('PLAN_SHIP = ns.Arena.PLAN_SHIP; ns.Arena.PLAN_SHIP = nil')
+    # (and the window has no Save pill, no find is counted as owed: 0.1.1279, section 197)
+    r.execute('SAVE_PILL = ns.Arena.SAVE_PILL; ns.Arena.SAVE_PILL = nil')
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
     # (and in every older check vigor comes back only while you rest, a pip in five minutes, on a clock that runs on through a pip lost: eight minutes anywhere, five at an inn, the clock anew, since 0.1.1153, are section 135's; off before the login is counted)
     r.execute('AR = ns.Arena; S = AR.State; REST8 = AR.REST; AR.REST = 300; REST_ANEW = AR.REST_ANEW; AR.REST_ANEW = nil; REST_ANY = AR.REST_ANY; AR.REST_ANY = nil; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
@@ -19157,6 +19159,76 @@ check('196e a deck with a plan of that name keeps its own, as it is, and gets no
       [pse('kept[%d]' % i) for i in range(1, 6)] == [1, True, 1, 1, True] and [pse('full[%d]' % i) for i in range(1, 4)] == [True] * 3 and [pse('room[%d]' % i) for i in range(1, 5)] == [True, 'Focus Fire', 1, 1]
       and [pse('bad[%d]' % i) for i in range(1, 5)] == [0, 0, 0, 1],
       ([pse('kept[%d]' % i) for i in range(1, 6)], [pse('full[%d]' % i) for i in range(1, 4)], [pse('room[%d]' % i) for i in range(1, 4)], [pse('bad[%d]' % i) for i in range(1, 5)]))
+
+# 197. A SAVE PILL THAT LIGHTS AFTER A FIND (0.1.1279). A tester's three finds of an afternoon were in no saved file that evening: the game writes an addon's data only at a logout, a reload or on leaving. Offered a pill that lights after a find and reloads on a click, the player: "Build it".
+sv0 = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+sv0.execute(r"""
+RL = 0; function ReloadUI() RL = RL + 1 end
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); S = AR.State
+c = AR.Add(a, { id = 103 })
+off = { AR.SAVE_PILL == nil and SAVE_PILL == true, win.save == nil, AR.unsaved == nil, AR.SaveOwe() == 0, AR.unsaved == nil, (AR:SaveClick()) == false, RL == 0 }
+""")
+check('197a the switch (AR.SAVE_PILL), put away for the older checks: without it the window has no Save pill, a find is not counted and nothing reloads',
+      [sv0.eval('off[%d]' % i) for i in range(1, 8)] == [True] * 7, [sv0.eval('off[%d]' % i) for i in range(1, 8)])
+sv = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
+sve, svx = sv.eval, sv.execute
+svx(r"""
+AR.SAVE_PILL = SAVE_PILL
+RL = 0; function ReloadUI() RL = RL + 1 end
+FIGHTING, HIT = false, false
+function InCombatLockdown() return FIGHTING end
+function UnitAffectingCombat(u) return u == "player" and HIT end
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); S = AR.State; b = win.save
+made = { b ~= nil, b.shown ~= true, b.point[1] == "RIGHT" and b.point[2] == (win.vigorAll or win.back) and b.point[3] == "LEFT" and b.point[4] == -8, AR.unsaved == nil, (AR:SaveClick()) == false, RL == 0 }
+-- (a card given is none; a card found is one; an ability found, a won fight's, a weapon are each one more)
+AR.Add(a, { id = 103 }, true); given = { AR.unsaved == nil, b.shown ~= true }
+AR.Add(a, { id = 103 }); one = { AR.unsaved, b.shown == true, b.label, b.primary == true }
+item = AR.AbilNew(a, AR.ABILS[1]); afterNew = AR.unsaved
+AR.TellAbil(item); told = AR.unsaved
+AR.WIN_ABIL = WIN_ABIL; got = AR.WinFind(a, { won = true }, 0.5, function() return 0 end); won = { got ~= nil, AR.unsaved }
+lost = AR.WinFind(a, { won = false }, 0.5, function() return 0 end); miss = AR.WinFind(a, { won = true }, 0.5, function() return 0.99 end); notWon = { lost == nil and miss == nil, AR.unsaved }; AR.WIN_ABIL = nil
+k = next(AR.ARM); a.armKnown[77] = { k = k, p = 1, n = "Stick" }; w = AR.ArmNew(a, 77); arm = { w ~= nil, AR.unsaved }
+AR.ArmNew(a, 78); noArm = AR.unsaved
+-- (a relic brought home is one more, once: one already owned is none)
+AR.RELICS = RELICS; rk = AR.RELIC_ORDER[1]; a.relics = {}; a.run = { relics = { [rk] = true }, zi = 1, step = 1 }; onRun = AR.OnRun(a) ~= nil; AR.RunEnd(a, "home"); relic = { onRun, a.relics[rk] == true, AR.unsaved }
+a.run = { relics = { [rk] = true }, zi = 1, step = 1 }; AR.RunEnd(a, "home"); relic[4] = AR.unsaved; a.run = nil; a.meet = nil; a.relics, a.relic = nil, nil; AR.RELICS = nil
+tipOn = b.scripts.OnEnter; GameTooltip.text, GameTooltip.lines = nil, nil; tipOn(b); tip = tostring(GameTooltip.text) .. " / " .. table.concat(GameTooltip.lines or {}, " / "); b.scripts.OnLeave(b)
+""")
+check('197b the window has a Save pill left of "Bestiary", hidden while nothing is owed; a card given is no find, a card found lights it ("Save")',
+      [sve('made[%d]' % i) for i in range(1, 7)] == [True] * 6 and [sve('given[%d]' % i) for i in range(1, 3)] == [True] * 2 and [sve('one[%d]' % i) for i in range(1, 5)] == [1, True, 'Save', True],
+      ([sve('made[%d]' % i) for i in range(1, 7)], [sve('given[%d]' % i) for i in range(1, 3)], [sve('one[%d]' % i) for i in range(1, 5)]))
+check('197c an ability found, the ability of a won fight and a weapon found, a relic brought home are each one find more; an ability only made, a relic already owned, a fight not won and a weapon not known are none; the pill says how many when pointed at',
+      sve('afterNew') == 1 and sve('told') == 2 and [sve('won[%d]' % i) for i in range(1, 3)] == [True, 3] and [sve('notWon[%d]' % i) for i in range(1, 3)] == [True, 3] and [sve('arm[%d]' % i) for i in range(1, 3)] == [True, 4] and sve('noArm') == 4 and [sve('relic[%d]' % i) for i in range(1, 5)] == [True, True, 5, 5]
+      and 'SAVE' in sve('tip').upper() and '5 finds are not saved yet' in sve('tip'),
+      (sve('afterNew'), sve('told'), [sve('won[%d]' % i) for i in range(1, 3)], [sve('notWon[%d]' % i) for i in range(1, 3)], [sve('arm[%d]' % i) for i in range(1, 3)], sve('noArm'), [sve('relic[%d]' % i) for i in range(1, 5)], sve('tip')))
+svx(r"""
+-- (not while a fight plays on the table, nor in combat in the world: the pill says so until the mouse leaves it)
+S.state = "fight"; r1, why1 = AR:SaveClick(); fight = { r1 == false, why1, RL, b.label, b.shown == true }
+b.scripts.OnLeave(b); back = b.label
+S.state = "ready"; FIGHTING = true; r2, why2 = AR:SaveClick(); lock = { r2 == false, why2, RL, b.label }; b.scripts.OnLeave(b); FIGHTING = false
+HIT = true; r3, why3 = AR:SaveClick(); hit = { r3 == false, why3, RL, b.label }; b.scripts.OnLeave(b); HIT = false
+-- (a fault in the asking is no bar)
+function InCombatLockdown() error("x") end
+r4 = AR:SaveClick(); go = { r4 == true, RL, b.label }
+function InCombatLockdown() return false end
+b.onClick(); click = RL
+-- (a game that refuses, or has no reload)
+function ReloadUI() error("no") end; r5, why5 = AR:SaveClick()
+local keep = ReloadUI; ReloadUI = nil; r6, why6 = AR:SaveClick(); ReloadUI = keep
+refuse = { r5 == false, why5, r6 == false, why6 }
+-- (the starting hand of a new deck is no find; a refresh keeps the pill as it is; nothing owed, it is hidden)
+before = AR.unsaved; MinimalUIDB.arena = nil; d = AR.Bank(); hand = AR.Starter(d, AR.Pool()); start = { hand >= 1, AR.unsaved == before }
+AR:Refresh(); kept = b.shown == true and b.label == "Save"
+AR.unsaved = 0; AR:Refresh(); none = b.shown ~= true
+""")
+check('197d a click reloads the interface, once; while a fight plays or you are in combat it does not, and the pill says "After the fight" / "After combat" until the mouse leaves it',
+      [sve('fight[%d]' % i) for i in range(1, 6)] == [True, 'After the fight', 0, 'After the fight', True] and sve('back') == 'Save'
+      and [sve('lock[%d]' % i) for i in range(1, 5)] == [True, 'After combat', 0, 'After combat'] and [sve('hit[%d]' % i) for i in range(1, 5)] == [True, 'After combat', 0, 'After combat']
+      and [sve('go[%d]' % i) for i in range(1, 4)] == [True, 1, 'Save'] and sve('click') == 2,
+      ([sve('fight[%d]' % i) for i in range(1, 6)], sve('back'), [sve('lock[%d]' % i) for i in range(1, 5)], [sve('hit[%d]' % i) for i in range(1, 5)], [sve('go[%d]' % i) for i in range(1, 4)], sve('click')))
+check('197e a game that refuses the reload or has none is told as such; the starting hand of a new deck is no find; a refresh keeps the pill, and with nothing owed it is hidden',
+      [sve('refuse[%d]' % i) for i in range(1, 5)] == [True, 'refused', True, 'no reload'] and [sve('start[%d]' % i) for i in range(1, 3)] == [True, True] and sve('kept') is True and sve('none') is True,
+      ([sve('refuse[%d]' % i) for i in range(1, 5)], [sve('start[%d]' % i) for i in range(1, 3)], sve('kept'), sve('none')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

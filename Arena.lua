@@ -6806,7 +6806,11 @@ function AR.Add(a, spec, given)
     -- (a creature's card is found with a point or two moved: AR.VARY)
     if f and not card.pc then card.v = AR.VaryRoll(f) end
     a.deck[#a.deck + 1] = card
-    if not given then a.found = a.found + 1 end
+    if not given then
+        a.found = a.found + 1
+        -- (a find is not on disk until the game writes: AR.SAVE_PILL)
+        if AR.SaveOwe then pcall(AR.SaveOwe) end
+    end
     if AR.UNSEEN then card.new = true end
     -- (the default plans, its first lines: AR.PLAN_ALL)
     if AR.PLAN_ALL then pcall(AR.PlanStart, a, card) end
@@ -7977,6 +7981,7 @@ end
 function AR.TellAbil(item)
     if not item then return end
     ns:Print("An ability! " .. AR.AbilWord(item) .. ". (/men curios)")
+    if AR.SaveOwe then pcall(AR.SaveOwe) end
     AR.Sound("find")
     if AR.AbilFanfare then pcall(AR.AbilFanfare, item) end
 end
@@ -8068,7 +8073,9 @@ function AR.WinFind(a, result, p, roll, part)
     if chance <= 0 then return nil end
     roll = roll or dice
     if roll() >= chance then return nil end
-    return AR.AbilNew(a, AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)])
+    local item = AR.AbilNew(a, AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)])
+    if item and AR.SaveOwe then pcall(AR.SaveOwe) end
+    return item
 end
 -- A WON FIGHT OUTSIDE A MISSION CAN GIVE A WEAPON (0.1.1190; AR.WIN_ARM, nil:
 -- from missions only, as since 0.1.1098). The player: "we have to increase
@@ -14341,6 +14348,7 @@ function AR:Refresh()
     if not win then return end
     local a = AR.Bank()
     if not a then return end
+    pcall(AR.SavePaint)
     local ready, fighting = S.state == "ready", S.state == "fight"
     if ready then
         pcall(AR.ActEnd, true)
@@ -22902,6 +22910,8 @@ local function build()
         if not okR and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errR) end
         okR, errR = pcall(AR.TestMake)
         if not okR and MinimalUIDB then MinimalUIDB.arenawherefail = tostring(errR) end
+        okR, errR = pcall(AR.SaveMake)
+        if not okR and MinimalUIDB then MinimalUIDB.arenasavefail = tostring(errR) end
         -- (the window in layers: the menu at its left, a page's sections)
         okR, errR = pcall(AR.LayersMake)
         if not okR and MinimalUIDB then MinimalUIDB.arenalayerfail = tostring(errR) end
@@ -23218,6 +23228,7 @@ function AR.ArmNew(a, id)
     a.wuid = a.wuid + 1
     local w = { u = a.wuid, id = id, k = K.k, p = AR.ArmPower(K.p), n = K.n, i = (K.i == true) or nil }
     a.arms[#a.arms + 1] = w
+    if AR.SaveOwe then pcall(AR.SaveOwe) end
     return w
 end
 -- The known weapons' numbers, in order.
@@ -27281,6 +27292,101 @@ function AR.TestMake()
     if win.shell and win.shell.Lift then win.shell:Lift(p) end
     win.vigorAll = p
 end
+-- A SAVE PILL THAT LIGHTS AFTER A FIND (0.1.1279; `AR.SAVE_PILL = nil`: no
+-- pill, nothing counted). A tester found three cards in an afternoon and
+-- had none of them the same evening; her saved file, written that night,
+-- held nothing of that afternoon at all: the game writes an addon's data
+-- only when you log out, reload or leave, and that session ended without
+-- any of the three (how is not known). READ in the game's own list of
+-- calls: none writes it sooner; a reload is the only save an addon can
+-- ask for. Offered: a pill that lights after a find and reloads on a
+-- click; a reload by itself after every find; a second copy kept by a
+-- groupmate's game. The player: "Build it", of the first.
+--   WHAT IS A FIND (`AR.unsaved`, counted since the game last loaded,
+--   which is since it last wrote): a card found (AR.Add, not one given:
+--   the starting hand and the earned cards come again by themselves), an
+--   ability found (a kill's, a won fight's), a weapon found, a relic won.
+--   THE PILL: "Save", lit, left of "Bestiary" in the window's head, shown
+--   only while something is owed. A click reloads the interface (the
+--   game's own ReloadUI), once, without asking again (Claude's: a reload
+--   takes nothing away). NOT while a fight plays on the table ("After
+--   the fight") nor while you are in combat in the world ("After
+--   combat"): the pill says so itself until the mouse leaves it.
+-- The word, the place, what counts and the two refusals: Claude's.
+AR.SAVE_PILL = true
+-- One more thing found that the saved file does not hold yet. How many now.
+function AR.SaveOwe(n)
+    if not AR.SAVE_PILL then return 0 end
+    AR.unsaved = (plain(AR.unsaved) and AR.unsaved or 0) + (plain(n) and n or 1)
+    pcall(AR.SavePaint)
+    return AR.unsaved
+end
+-- Why a save cannot be now, or nothing.
+function AR.SaveBar()
+    if S.state == "fight" then return "After the fight" end
+    local okC, busy = pcall(InCombatLockdown)
+    if okC and busy == true then return "After combat" end
+    local okU, hit = pcall(UnitAffectingCombat, "player")
+    if okU and hit == true then return "After combat" end
+    return nil
+end
+function AR.SavePaint()
+    local b = win and win.save
+    if not b then return false end
+    local n = (AR.SAVE_PILL and plain(AR.unsaved)) and AR.unsaved or 0
+    if n <= 0 then
+        b.bar = nil
+        b:Hide()
+        return false
+    end
+    local word = b.bar or "Save"
+    if b.said ~= word then
+        b:SetLabel(word)
+        b.said = word
+    end
+    b.primary = true
+    if b.Repaint then b:Repaint() end
+    b:Show()
+    return true
+end
+-- The click: true where the reload was asked for; false and why not.
+function AR:SaveClick()
+    local b = win and win.save
+    if not (AR.SAVE_PILL and b) or not plain(AR.unsaved) or AR.unsaved <= 0 then return false, "none" end
+    local bar = AR.SaveBar()
+    if bar then
+        b.bar = bar
+        AR.SavePaint()
+        return false, bar
+    end
+    if type(ReloadUI) ~= "function" then return false, "no reload" end
+    local ok = pcall(ReloadUI)
+    return ok and true or false, (not ok) and "refused" or nil
+end
+function AR.SaveMake()
+    if not AR.SAVE_PILL or not win or win.save or not win.back then return end
+    local b = ns.Pill(win, "Save", function() AR:SaveClick() end, { h = 22, pad = 22, minW = 0, primary = true })
+    b:SetPoint("RIGHT", win.vigorAll or win.back, "LEFT", -8, 0)
+    if win.shell and win.shell.Lift then win.shell:Lift(b) end
+    local enter, leave = b:GetScript("OnEnter"), b:GetScript("OnLeave")
+    b:SetScript("OnEnter", function(self)
+        if enter then enter(self) end
+        local n = plain(AR.unsaved) and AR.unsaved or 0
+        AR.ShowTip(self, { { "Save", T.text[1], T.text[2], T.text[3] },
+            { (n == 1 and "1 find is" or (n .. " finds are")) .. " not saved yet. A click reloads the interface, which saves.", T.textDim[1], T.textDim[2], T.textDim[3] } })
+    end)
+    b:SetScript("OnLeave", function(self)
+        if leave then leave(self) end
+        GameTooltip:Hide()
+        if self.bar then
+            self.bar = nil
+            pcall(AR.SavePaint)
+        end
+    end)
+    b:Hide()
+    win.save = b
+    AR.SavePaint()
+end
 -- THE SLOT: a small square after the front row's heading, shown once a
 -- relic is owned: the picture of the one carried, dim with none. A click
 -- lists those owned, the others by their boss's name, and "None".
@@ -27884,6 +27990,7 @@ function AR.RunEnd(a, how)
         if type(a.relics) ~= "table" then a.relics = {} end
         for _, k in ipairs(AR.RELIC_ORDER) do
             if run.relics[k] then
+                if a.relics[k] ~= true and AR.SaveOwe then pcall(AR.SaveOwe) end
                 a.relics[k] = true
                 if AR.RelicWorn(a) == nil then a.relic = k end
             end
